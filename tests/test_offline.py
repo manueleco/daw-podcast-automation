@@ -192,6 +192,28 @@ class OfflineTests(unittest.TestCase):
                                                   {"path":"Audio Files/out.wav", "muted":True}]}))
         self.assertEqual(len(inspect_folder(self.source, config)["tracks"]), 1)
 
+    def test_saved_device_is_only_a_hint_for_the_active_alternative(self):
+        package = self.source / "Demo.logicx"
+        (package / "Resources").mkdir(parents=True)
+        (package / "Resources/ProjectInformation.plist").write_bytes(plistlib.dumps({"ActiveVariant": 1}))
+        for variant in ("000", "001"):
+            (package / "Alternatives" / variant).mkdir(parents=True)
+        self.tone("mic.wav")
+        field = b"Scarlett 2i2 4th Gen".ljust(64, b"\x00")
+        (package / "Alternatives/000/ProjectData").write_bytes(field * 2)
+        active = package / "Alternatives/001/ProjectData"
+        active.write_bytes(field)
+        before = inspect_folder(self.source)
+        self.assertNotIn("interface_hint", before["logic"])
+        active.write_bytes(b"header" + field + b"Scarlett 2i2 4th Gen\x00next")
+        after = inspect_folder(self.source)
+        self.assertEqual(after["logic"]["interface_hint"], "Scarlett 2i2 4th Gen")
+        self.assertIn("Scarlett", after["warning"])
+        self.assertFalse(after["logic"]["mute_verified"])
+        self.assertEqual(before["tracks"], after["tracks"])
+        active.write_bytes(field * 2 + b"Scarlett 4i4 3rd Gen".ljust(64, b"\x00") * 2)
+        self.assertNotIn("interface_hint", inspect_folder(self.source)["logic"])
+
     def test_bounce_destination(self):
         wav = self.tone()
         project = self.source / "Demo.logicx"

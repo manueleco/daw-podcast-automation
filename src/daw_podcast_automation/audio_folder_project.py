@@ -4,6 +4,7 @@ import csv
 import json
 import math
 import plistlib
+import re
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -345,6 +346,25 @@ def _resolve_source_folder(source_folder: Path) -> Path:
     return source_folder
 
 
+def _interface_hint(folder: Path) -> str | None:
+    # Some Logic alternatives repeat the device label 64 bytes later.
+    # A saved device is not proof of routing or of the hardware used on a take.
+    path = folder / "ProjectData"
+    try:
+        if path.is_symlink() or not path.is_file():
+            return None
+        with path.open("rb") as handle:
+            data = handle.read(2 * 1024 * 1024)
+    except OSError:
+        return None
+    labels = set()
+    for match in re.finditer(rb"Scarlett \d{1,2}i\d{1,2} (?:1st|2nd|3rd|4th) Gen\x00", data):
+        field = match.group().ljust(64, b"\x00")
+        if data.startswith(field + match.group(), match.start()):
+            labels.add(match.group()[:-1].decode("ascii"))
+    return labels.pop() if len(labels) == 1 else None
+
+
 def _logic_selection(source: Path):
     root = source.parent if source.name.lower() == "audio files" else source
     packages = [root] if root.suffix.lower() == ".logicx" else list(root.glob("*.logicx"))
@@ -361,6 +381,8 @@ def _logic_selection(source: Path):
     variant = int(info.get("ActiveVariant", 0))
     selection.update(variant=variant, name=info.get("VariantNames", {}).get(str(variant), package.stem))
     folder = package / "Alternatives" / f"{variant:03d}"
+    if device := _interface_hint(folder):
+        selection["interface_hint"] = device
     if (folder / "WindowImage.jpg").is_file():
         selection["snapshot"] = str(folder / "WindowImage.jpg")
     if (folder / "MetaData.plist").is_file():
@@ -506,7 +528,12 @@ def inspect_folder(source: Path, config_path: Path | None = None) -> dict:
     layout["bus_trim_db"] = config.get("bus_trim_db", "auto")
     layout["logic"] = config.get("logic_selection")
     if layout["logic"]:
-        layout["warning"] = " ".join(filter(None, (layout["warning"], "Verifica Mute, Solo y regiones en Logic. La lista de medios no confirma qué se escucha.")))
+        device = layout["logic"].get("interface_hint")
+        hint = f"Interfaz guardada en Logic: {device}." if device else ""
+        layout["warning"] = " ".join(filter(None, (
+            layout["warning"], hint,
+            "Verifica Mute, Solo y regiones en Logic. La lista de medios no confirma qué se escucha.",
+        )))
     return layout
 
 

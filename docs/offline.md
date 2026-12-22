@@ -97,6 +97,10 @@ La medición incluye las palmadas aunque luego se recorten. Si el video recupera
 
 **Por segmentos** reproduce el método de B y D. En vez de la curva continua, aplica el 70 % de la sugerencia de ganancia a tramos de voz elegibles de al menos medio segundo, también en pistas **Auto** aunque haya voces dedicadas. Revisa música, risas y voces superpuestas: la ganancia afecta todo lo que suena en ese micrófono. **Equilibrada** sigue siendo la opción inicial. Para comparar, conserva fuentes, instrumento, posición, ganancia, perfil y cortes.
 
+### Interfaz de grabación
+
+Al leer tomas, Montaje puede mostrar la interfaz guardada en la alternativa activa de Logic. Es una pista para revisar el montaje, no una identificación de cada toma. Solo se reconocen algunas etiquetas dobles de Scarlett en los primeros 2 MiB de `ProjectData`. Si faltan o hay modelos distintos, no se propone ninguno. Este dato no asigna voces ni modifica niveles. Dos entradas consecutivas pueden ser instrumentos diferentes: comprueba las pistas por separado antes de cambiar el balance.
+
 ### Instrumento MIDI de Logic
 
 1. En la copia, revisa las notas, M/S, salida y posible duplicación en otros canales. Una región MIDI no es audio. Si la salida original está deshabilitada, usa una salida estéreo válida en la copia y restaura el ruteo después de exportar.
