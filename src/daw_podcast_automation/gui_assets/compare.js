@@ -175,7 +175,7 @@ function lane(data) {
 async function drawWaveform(data, wave) {
   const label = wave.querySelector("span");
   try {
-    data.peaks ||= await limited(window.pywebview.api.review_waveform(data.report), 60,
+    data.peaks ||= await limited(window.pywebview.api.review_waveform(data.report), 180,
       "La onda tardó demasiado. Vuelve a abrir la revisión.");
     paintWave(data, wave);
     const canvas = wave.querySelector("canvas");

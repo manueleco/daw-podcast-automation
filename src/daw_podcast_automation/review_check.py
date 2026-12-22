@@ -29,7 +29,7 @@ def check_window(window, success):
         window.evaluate_js("document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape'})); true")
         wait("byId('app-menu').hidden")
         wait("!document.body.textContent.includes(String.fromCharCode(183))")
-        wait("document.querySelectorAll('.lane canvas[data-ready]').length === versions.size", 65)
+        wait("document.querySelectorAll('.lane canvas[data-ready]').length === versions.size", 185)
         window.evaluate_js("byId('zoom-in').click(); byId('edit-toggle').click(); true")
         wait("viewport.zoom === 2 && !byId('pan-row').hidden && !byId('edit-panel').hidden")
         window.evaluate_js("""

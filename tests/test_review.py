@@ -59,6 +59,10 @@ class WaveformTest(unittest.TestCase):
             audio[-1, 0] = 0.125
             sf.write(path, audio, 44100)
             self.assertEqual(waveform(path, 5), [500, 0, 750, 0, 125])
+            with patch("soundfile.SoundFile", side_effect=AssertionError("expected cached waveform")):
+                self.assertEqual(waveform(path, 5), [500, 0, 750, 0, 125])
+            sf.write(path, np.array([-.25, .75]), 44100)
+            self.assertEqual(waveform(path, 5), [250, 750])
 
     def test_same_mix_clock_only_if_same_placement(self):
         track = dict(absolute_path="speech.wav", source_size=50, source_mtime_ns=222,

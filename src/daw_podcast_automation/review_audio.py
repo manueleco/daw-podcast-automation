@@ -32,6 +32,12 @@ def master_file(report: Path) -> Path:
 
 def waveform(path: Path, bins: int = 2048) -> list[int]:
     """Absolute peak of either channel per bin. Only keep one audio block in memory."""
+    stat = path.stat()
+    return _waveform(path, bins, stat.st_mtime_ns, stat.st_size)
+
+
+@lru_cache(maxsize=6)
+def _waveform(path, bins, mtime_ns, size):
     import numpy as np
     import soundfile as sf
 
@@ -46,7 +52,8 @@ def waveform(path: Path, bins: int = 2048) -> list[int]:
             end = pos + len(block)
             first, last = np.searchsorted(edges, [pos, end - 1], side="right") - 1
             starts = np.maximum(0, edges[first:last + 1] - pos)
-            values = np.maximum.reduceat(np.max(np.abs(block), axis=1), starts)
+            # Each bin spans whole frames, so the two maxima can share one reduction.
+            values = np.maximum.reduceat(np.abs(block).reshape(-1), starts * audio.channels)
             np.maximum(peaks[first:last + 1], values, out=peaks[first:last + 1])
             pos = end
     return np.rint(np.clip(peaks, 0, 1) * 1000).astype(int).tolist()

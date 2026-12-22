@@ -714,7 +714,11 @@ def main() -> int:
         background_color="#f5f5f7",
     )
     bridge.window = window
-    window.events.closed += lambda: bridge.playback({"action": "pause"})
+
+    def stop_player():
+        bridge.playback({"action": "pause"})
+
+    window.events.closed += stop_player
     if checking:
         from .review_check import check_window
         success = threading.Event()
