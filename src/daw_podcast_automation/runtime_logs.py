@@ -5,8 +5,7 @@ from pathlib import Path
 from traceback import format_exc
 
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-LOG_DIR = REPO_ROOT / "runtime-logs"
+LOG_DIR = Path.home() / "Library" / "Logs" / "Logic Podcast Automation"
 SESSIONS_DIR = LOG_DIR / "sessions"
 GENERAL_LOG_PATH = LOG_DIR / "general.log"
 ERROR_LOG_PATH = LOG_DIR / "errors.log"

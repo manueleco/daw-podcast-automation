@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,6 +11,14 @@ from .profiles import PodcastProfile
 
 class LoudnessError(RuntimeError):
     pass
+
+
+MEDIA_TOOL_DIRS = (
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
+    "/usr/bin",
+    "/bin",
+)
 
 
 @dataclass(frozen=True)
@@ -29,6 +38,7 @@ class LoudnessMeasurement:
 class AudioStreamInfo:
     sample_rate_hz: int
     channels: int
+    duration_seconds: float = 0.0
 
 
 def measure_loudness(
@@ -51,7 +61,7 @@ def measure_loudness(
     )
 
     command = [
-        "ffmpeg",
+        resolve_media_tool("ffmpeg"),
         "-hide_banner",
         "-i",
         str(input_path),
@@ -96,6 +106,8 @@ def correct_loudness(
     if not input_path.exists():
         raise FileNotFoundError(f"No existe el archivo de audio: {input_path}")
 
+    if output_path.exists() and output_path.samefile(input_path):
+        raise ValueError("El audio de salida no puede reemplazar el original.")
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     filter_expr = (
@@ -112,7 +124,7 @@ def correct_loudness(
     )
 
     command = [
-        "ffmpeg",
+        resolve_media_tool("ffmpeg"),
         "-hide_banner",
         "-y",
         "-i",
@@ -144,13 +156,13 @@ def probe_audio_stream(input_path: Path) -> AudioStreamInfo:
         raise FileNotFoundError(f"No existe el archivo de audio: {input_path}")
 
     command = [
-        "ffprobe",
+        resolve_media_tool("ffprobe"),
         "-v",
         "error",
         "-select_streams",
         "a:0",
         "-show_entries",
-        "stream=sample_rate,channels",
+        "stream=sample_rate,channels,duration:format=duration",
         "-of",
         "json",
         str(input_path),
@@ -168,6 +180,7 @@ def probe_audio_stream(input_path: Path) -> AudioStreamInfo:
     return AudioStreamInfo(
         sample_rate_hz=int(stream["sample_rate"]),
         channels=int(stream["channels"]),
+        duration_seconds=float(stream.get("duration") or payload.get("format", {}).get("duration") or 0),
     )
 
 
@@ -183,3 +196,18 @@ def _extract_json_payload(stderr: str) -> dict[str, str]:
         raise LoudnessError("No se pudo parsear la salida JSON de loudnorm.") from exc
 
     return payload
+
+
+def resolve_media_tool(name: str) -> str:
+    resolved = shutil.which(name)
+    if resolved:
+        return resolved
+
+    for directory in MEDIA_TOOL_DIRS:
+        candidate = Path(directory) / name
+        if candidate.exists() and candidate.is_file():
+            return str(candidate)
+
+    raise LoudnessError(
+        f"No se encontro `{name}`. Instala ffmpeg o revisa que exista en /opt/homebrew/bin o /usr/local/bin."
+    )

@@ -1,0 +1,46 @@
+.app-options { display: flex; align-items: center; gap: 2px; }
+#sessions-button { font-weight: 600; }
+#session-current { display: block; max-width: 210px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#sessions {
+  color: var(--ink);
+  width: min(810px, 96vw);
+  max-width: none;
+  padding: 0;
+  border: none;
+  border-radius: 16px;
+  max-height: 92vh;
+  box-shadow: var(--shadow);
+  font-size: 14px;
+}
+#sessions::backdrop { background: rgb(16 24 40 / 32%); }
+#sessions header, #sessions footer { padding: 14px 22px; }
+#sessions header, .session-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#sessions-close { display: grid; place-items: center; cursor: pointer; color: var(--ink-soft); background: transparent; padding: 8px; border-radius: 7px; }
+#sessions-close:hover { background: var(--bg); }
+.session-columns { display: grid; grid-template-columns: minmax(210px, 36%) 1fr; border-block: 1px solid var(--line); }
+.session-columns aside { padding: 16px 10px; background: var(--bg); display: grid; grid-template-rows: auto 1fr; gap: 12px; min-height: 0; }
+#session-list { overflow: auto; height: min(380px, 47vh); }
+#session-list button { display: grid; gap: 5px; background: transparent; width: 100%; text-align: left; padding: 12px; border-radius: 8px; color: var(--ink); cursor: pointer; }
+#session-list button:hover { background: var(--line); }
+#session-list button[aria-current=true] { color: var(--accent-strong); background: var(--accent-soft); }
+#session-list strong { overflow-wrap: anywhere; font-weight: 600; }
+#sessions footer, #session-list small, #session-summary { color: var(--ink-soft); font-size: 13px; line-height: 1.45; }
+#session-form { padding: 22px; display: flex; flex-direction: column; min-width: 0; gap: 14px; }
+#session-form .field { font-size: 13px; font-weight: 600; gap: 6px; display: grid; }
+#sessions input, #sessions textarea, #sessions select {
+  font: 400 14px/1.45 var(--font-ui); color: var(--ink); background: white; border-radius: 8px;
+  width: 100%; padding: 8px 10px; min-width: 0; border: 1px solid #c5ceda;
+}
+#sessions textarea { resize: vertical; }
+#session-form :read-only:not(select):is(input,textarea) { padding: 0; background: transparent; border: none; }
+#session-form p { margin: 0; overflow-wrap: anywhere; }
+#session-message { color: var(--orange); font-size: 13px; }
+.session-actions { margin-top: auto; justify-content: flex-end; flex-wrap: wrap; }
+#session-form button { min-height: 36px; padding: 8px 14px; }
+@media (max-width: 660px) {
+  .session-columns { grid-template-columns: 1fr; }
+  #session-list { height: 145px; }
+  #session-current { max-width: 120px; }
+  #sessions-button svg, #options-button svg { display: none; }
+  .app-options > button { padding-inline: 5px; }
+}

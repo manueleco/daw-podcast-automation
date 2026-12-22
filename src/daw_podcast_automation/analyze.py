@@ -4,11 +4,14 @@ import json
 import math
 import re
 import subprocess
+from bisect import bisect_left
+from operator import attrgetter
+from tempfile import TemporaryFile
 from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from .audio import LoudnessError, measure_loudness
+from .audio import LoudnessError, measure_loudness, probe_audio_stream, resolve_media_tool
 from .profiles import get_profile
 
 
@@ -36,6 +39,7 @@ class AnalysisWindow:
     spectral_rolloff_hz: float
     spectral_flatness: float
     zero_crossing_rate: float
+    voice_fraction: float
 
 
 @dataclass(frozen=True)
@@ -108,122 +112,55 @@ def analyze_track(
     silence_top_db: float = 35.0,
     min_segment_seconds: float = 1.0,
     max_gain_db: float = 6.0,
+    role: str = "auto",
 ) -> AnalyzeTrackSummary:
     librosa, np = _load_librosa_stack()
 
     input_path = input_path.expanduser().resolve()
     if not input_path.exists():
         raise FileNotFoundError(f"No existe el archivo de audio: {input_path}")
-    if window_seconds <= 0:
-        raise ValueError("`window_seconds` debe ser mayor a 0.")
+    if report_path is None:
+        report_path = input_path.with_name(f"{input_path.stem}__analysis.json")
+    report_path = report_path.expanduser().resolve()
+    if report_path.suffix.lower() != ".json" or (report_path.exists() and report_path.samefile(input_path)):
+        raise ValueError("El informe debe ser un JSON distinto del audio de entrada.")
+    if not 0.05 <= window_seconds <= 10:
+        raise ValueError("`window_seconds` debe estar entre 0.05 y 10.")
     if min_segment_seconds <= 0:
         raise ValueError("`min_segment_seconds` debe ser mayor a 0.")
 
     profile = get_profile(profile_name)
-    audio, sample_rate_hz = librosa.load(str(input_path), sr=None, mono=True)
-    if audio.size == 0:
-        raise AnalyzeTrackError(f"El archivo esta vacio: {input_path}")
-
-    hop_length = max(1, int(sample_rate_hz * window_seconds))
-    frame_length = max(hop_length * 2, 2048)
-
-    rms = librosa.feature.rms(y=audio, frame_length=frame_length, hop_length=hop_length)[0]
-    zcr = librosa.feature.zero_crossing_rate(
-        y=audio,
-        frame_length=frame_length,
-        hop_length=hop_length,
-    )[0]
-    centroid = librosa.feature.spectral_centroid(
-        y=audio,
-        sr=sample_rate_hz,
-        n_fft=frame_length,
-        hop_length=hop_length,
-    )[0]
-    bandwidth = librosa.feature.spectral_bandwidth(
-        y=audio,
-        sr=sample_rate_hz,
-        n_fft=frame_length,
-        hop_length=hop_length,
-    )[0]
-    rolloff = librosa.feature.spectral_rolloff(
-        y=audio,
-        sr=sample_rate_hz,
-        n_fft=frame_length,
-        hop_length=hop_length,
-    )[0]
-    flatness = librosa.feature.spectral_flatness(
-        y=audio,
-        n_fft=frame_length,
-        hop_length=hop_length,
-    )[0]
-
-    frame_count = min(len(rms), len(zcr), len(centroid), len(bandwidth), len(rolloff), len(flatness))
-    if frame_count == 0:
-        raise AnalyzeTrackError(f"No se pudieron generar ventanas de analisis para: {input_path}")
-
-    rms = rms[:frame_count]
-    zcr = zcr[:frame_count]
-    centroid = centroid[:frame_count]
-    bandwidth = bandwidth[:frame_count]
-    rolloff = rolloff[:frame_count]
-    flatness = flatness[:frame_count]
-
-    times = librosa.frames_to_time(range(frame_count), sr=sample_rate_hz, hop_length=hop_length)
-    intervals = librosa.effects.split(
-        audio,
-        top_db=silence_top_db,
-        hop_length=hop_length,
-        frame_length=frame_length,
-    )
-
+    stream = probe_audio_stream(input_path)
+    sample_rate_hz = stream.sample_rate_hz
+    provisional_windows = _features(input_path, window_seconds, librosa, np)
+    duration = provisional_windows[-1]["end_seconds"]
+    cutoff = max(-65.0, max(w["rms_dbfs"] for w in provisional_windows) - silence_top_db)
     ebur_points = _measure_ebur128_trace(input_path)
-
-    active_flags: list[bool] = []
-    provisional_windows: list[dict[str, float | bool | None | str]] = []
-
-    for index, center_time in enumerate(times):
-        start_seconds = max(0.0, float(center_time) - (window_seconds / 2.0))
-        end_seconds = min(float(len(audio) / sample_rate_hz), start_seconds + window_seconds)
-        sample_index = int(center_time * sample_rate_hz)
-        active = any(start <= sample_index <= end for start, end in intervals)
-        active_flags.append(active)
-
-        rms_dbfs = 20.0 * math.log10(max(float(rms[index]), 1e-12))
-        momentary_lufs, short_term_lufs, true_peak_dbfs = _aggregate_ebur_window(
-            ebur_points,
-            start_seconds=start_seconds,
-            end_seconds=end_seconds,
+    for record in provisional_windows:
+        active = record["rms_dbfs"] >= cutoff
+        momentary, short_term, _ = _aggregate_ebur_window(
+            ebur_points, start_seconds=record["start_seconds"], end_seconds=record["end_seconds"],
         )
-        classification, confidence = _classify_content_window(
-            active=active,
-            zcr=float(zcr[index]),
-            centroid_hz=float(centroid[index]),
-            bandwidth_hz=float(bandwidth[index]),
-            rolloff_hz=float(rolloff[index]),
-            flatness=float(flatness[index]),
+        label, confidence = _classify_content_window(
+            active=active, zcr=record["zero_crossing_rate"], centroid_hz=record["spectral_centroid_hz"],
+            bandwidth_hz=record["spectral_bandwidth_hz"], rolloff_hz=record["spectral_rolloff_hz"],
+            flatness=record["spectral_flatness"],
         )
-        provisional_windows.append(
-            {
-                "start_seconds": round(start_seconds, 3),
-                "end_seconds": round(end_seconds, 3),
-                "duration_seconds": round(end_seconds - start_seconds, 3),
-                "active": active,
-                "classification": classification,
-                "classification_confidence": confidence,
-                "rms_dbfs": round(rms_dbfs, 3),
-                "momentary_lufs": _round_optional(momentary_lufs),
-                "short_term_lufs": _round_optional(short_term_lufs),
-                "true_peak_dbfs": _round_optional(true_peak_dbfs),
-                "spectral_centroid_hz": round(float(centroid[index]), 3),
-                "spectral_bandwidth_hz": round(float(bandwidth[index]), 3),
-                "spectral_rolloff_hz": round(float(rolloff[index]), 3),
-                "spectral_flatness": round(float(flatness[index]), 5),
-                "zero_crossing_rate": round(float(zcr[index]), 5),
-            }
-        )
+        voiced = record["voice_fraction"]
+        if active and role in {"noise", "sfx", "other", "music"}:
+            label = "music" if role == "music" else "other"
+            confidence = 1.0
+        elif active and voiced >= 0.6 and (role == "speech" or label != "music"):
+            label, confidence = "speech", voiced
+        elif label == "speech":
+            label, confidence = "other", 0.5
+        record.update(active=active, classification=label, classification_confidence=confidence,
+                      momentary_lufs=_round_optional(momentary), short_term_lufs=_round_optional(short_term))
 
     smoothed_labels = _smooth_classifications(provisional_windows)
     for record, label in zip(provisional_windows, smoothed_labels):
+        if label == "speech" and record["voice_fraction"] < 0.5:
+            label = "other"
         record["classification"] = label
         record["marker_label"] = _marker_label(label)
 
@@ -282,6 +219,7 @@ def analyze_track(
                 spectral_rolloff_hz=float(record["spectral_rolloff_hz"]),
                 spectral_flatness=float(record["spectral_flatness"]),
                 zero_crossing_rate=float(record["zero_crossing_rate"]),
+                voice_fraction=record["voice_fraction"],
             )
         )
 
@@ -290,9 +228,6 @@ def analyze_track(
     markers = _build_markers(filtered_segments)
     automation_points = _build_automation_points(filtered_segments)
 
-    if report_path is None:
-        report_path = input_path.with_name(f"{input_path.stem}__analysis.json")
-    report_path = report_path.expanduser().resolve()
     report_path.parent.mkdir(parents=True, exist_ok=True)
 
     try:
@@ -305,7 +240,10 @@ def analyze_track(
             {
                 "input_path": str(input_path),
                 "sample_rate_hz": sample_rate_hz,
-                "duration_seconds": round(float(len(audio) / sample_rate_hz), 3),
+                "duration_seconds": duration,
+                "analysis_rate_hz": 16000,
+                "voice_detector": "webrtcvad",
+                "role": role,
                 "profile_name": profile.name,
                 "window_seconds": window_seconds,
                 "delta_db": delta_db,
@@ -313,8 +251,8 @@ def analyze_track(
                 "min_segment_seconds": min_segment_seconds,
                 "max_gain_db": max_gain_db,
                 "overall_loudness": {
-                    "integrated_lufs": measurement.integrated_lufs,
-                    "true_peak_dbtp": measurement.true_peak_dbtp,
+                    "integrated_lufs": measurement.integrated_lufs if math.isfinite(measurement.integrated_lufs) else None,
+                    "true_peak_dbtp": measurement.true_peak_dbtp if math.isfinite(measurement.true_peak_dbtp) else None,
                     "loudness_range": measurement.loudness_range,
                 },
                 "references": {
@@ -349,7 +287,7 @@ def analyze_track(
     return AnalyzeTrackSummary(
         input_path=input_path,
         sample_rate_hz=sample_rate_hz,
-        duration_seconds=round(float(len(audio) / sample_rate_hz), 3),
+        duration_seconds=duration,
         integrated_lufs=measurement.integrated_lufs,
         true_peak_dbtp=measurement.true_peak_dbtp,
         reference_rms_dbfs=round(reference_rms_dbfs, 3),
@@ -362,6 +300,54 @@ def analyze_track(
         automation_point_count=len(automation_points),
         report_path=report_path,
     )
+
+
+def _features(path, seconds, librosa, np):
+    try:
+        import webrtcvad
+    except ImportError as exc:
+        raise AnalyzeTrackError("Instala las dependencias de analisis, incluido webrtcvad-wheels.") from exc
+
+    rate = 16000
+    hop = round(rate * seconds)
+    frames = max(1, rate * 30 // hop)
+    vad = webrtcvad.Vad(2)
+    result = []
+    cmd = [resolve_media_tool("ffmpeg"), "-v", "error", "-nostdin", "-i", str(path),
+           "-map", "0:a:0", "-ac", "1", "-ar", str(rate), "-f", "s16le", "-"]
+    with TemporaryFile() as errors, subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=errors) as proc:
+        assert proc.stdout is not None
+        while raw := proc.stdout.read(frames * hop * 2):
+            audio = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768
+            count = len(audio)
+            block = np.pad(audio, (0, -count % hop))
+            spectrum = np.abs(librosa.stft(block, n_fft=hop, hop_length=hop, center=False))
+            centroid = librosa.feature.spectral_centroid(S=spectrum, sr=rate, n_fft=hop)
+            bandwidth = librosa.feature.spectral_bandwidth(S=spectrum, sr=rate, n_fft=hop, centroid=centroid)
+            rolloff = librosa.feature.spectral_rolloff(S=spectrum, sr=rate, n_fft=hop)
+            flatness = librosa.feature.spectral_flatness(S=spectrum)
+            for i, samples in enumerate(block.reshape(-1, hop)):
+                boundary = len(result) * hop
+                valid = min(hop, count - i * hop)
+                samples = samples[:valid]
+                pcm = raw[i * hop * 2:(i * hop + valid) * 2]
+                # WebRTC accepts exactly 10, 20 or 30 ms of signed PCM.
+                votes = [vad.is_speech(pcm[j:j+640].ljust(640, b"\0"), rate) for j in range(0, len(pcm), 640)]
+                rms = float(np.sqrt(np.mean(samples ** 2)))
+                result.append(dict(
+                    start_seconds=round(boundary / rate, 6), end_seconds=round((boundary + valid) / rate, 6),
+                    duration_seconds=round(valid / rate, 6), rms_dbfs=round(20 * math.log10(max(rms, 1e-12)), 3),
+                    voice_fraction=round(sum(votes) / len(votes), 3),
+                    spectral_centroid_hz=round(float(centroid[0, i]), 3),
+                    spectral_bandwidth_hz=round(float(bandwidth[0, i]), 3),
+                    spectral_rolloff_hz=round(float(rolloff[0, i]), 3),
+                    spectral_flatness=round(float(flatness[0, i]), 5),
+                    zero_crossing_rate=round(float(np.count_nonzero(np.diff(np.signbit(samples))) / valid), 5),
+                ))
+        if proc.wait() or not result:
+            errors.seek(0)
+            raise AnalyzeTrackError(errors.read().decode(errors="replace") or f"Audio vacio: {path}")
+    return result
 
 
 def _merge_content_segments(windows: list[AnalysisWindow]) -> list[ContentSegment]:
@@ -458,9 +444,12 @@ def _aggregate_ebur_window(
     start_seconds: float,
     end_seconds: float,
 ) -> tuple[float | None, float | None, float | None]:
-    selected = [point for point in points if start_seconds <= point.time_seconds < end_seconds]
+    key = attrgetter("time_seconds")
+    left = bisect_left(points, start_seconds, key=key)
+    right = bisect_left(points, end_seconds, lo=left, key=key)
+    selected = points[left:right]
     if not selected and points:
-        closest = min(points, key=lambda item: abs(item.time_seconds - start_seconds))
+        closest = min(points[max(0, left-1):left+1], key=lambda item: abs(item.time_seconds - start_seconds))
         selected = [closest]
 
     momentary_values = [item.momentary_lufs for item in selected if item.momentary_lufs is not None]
@@ -477,7 +466,7 @@ def _aggregate_ebur_window(
 
 def _measure_ebur128_trace(input_path: Path) -> list[_Ebur128Point]:
     command = [
-        "ffmpeg",
+        resolve_media_tool("ffmpeg"),
         "-hide_banner",
         "-nostats",
         "-i",
@@ -497,7 +486,7 @@ def _measure_ebur128_trace(input_path: Path) -> list[_Ebur128Point]:
         r"M:\s*(?P<m>-?\d+(?:\.\d+)?)\s+"
         r"S:\s*(?P<s>-?\d+(?:\.\d+)?)\s+"
         r"I:\s*(?P<i>-?\d+(?:\.\d+)?)\s+LUFS.*?"
-        r"TPK:\s*(?P<tpk>-?\d+(?:\.\d+)?)\s+dBFS"
+        r"\bTPK:\s*(?P<tpk>[-.\dinf ]+)\s+dBFS"
     )
 
     points: list[_Ebur128Point] = []
@@ -511,11 +500,11 @@ def _measure_ebur128_trace(input_path: Path) -> list[_Ebur128Point]:
                 momentary_lufs=_normalize_lufs(match.group("m")),
                 short_term_lufs=_normalize_lufs(match.group("s")),
                 integrated_lufs=_normalize_lufs(match.group("i")),
-                true_peak_dbfs=float(match.group("tpk")),
+                true_peak_dbfs=max((x for x in map(float, match.group("tpk").split()) if math.isfinite(x)), default=None),
             )
         )
 
-    if not points:
+    if not points and "Integrated loudness:" not in result.stderr:
         raise AnalyzeTrackError("No se pudo parsear la traza ebur128 de ffmpeg.")
     return points
 

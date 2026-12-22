@@ -5,198 +5,496 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Logic Podcast Automation</title>
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="sessions.css" />
+    <link rel="stylesheet" href="timeline.css" />
   </head>
   <body>
-    <div class="shell">
-      <aside class="sidebar">
-        <div class="brand-block">
-          <p class="eyebrow">Podcast postproduction</p>
-          <h1>Logic Podcast Automation</h1>
-          <p class="brand-text">
-            Analiza tracks, prepara el proyecto y cierra el master sin tocar el original.
-          </p>
-        </div>
-
-        <div class="search-shell">
-          <div class="search-icon" aria-hidden="true"></div>
-          <div>
-            <strong>Workflow</strong>
-            <span>Run, analyze, review</span>
+    <div class="page-shell">
+      <header class="global-nav">
+        <div class="brand-lockup">
+          <img class="brand-glyph" src="brand-mark.svg" alt="" aria-hidden="true" />
+          <div class="brand-copy">
+            <h1>Logic Podcast Automation</h1>
+            <span id="session-current">Estudio de posproducción</span>
           </div>
         </div>
-
-        <div class="nav-group">
-          <p class="nav-label">Workspace</p>
-          <button class="nav-item active" type="button">Run Session</button>
-          <button class="nav-item" type="button">Analyze Track</button>
-          <button class="nav-item" type="button">Activity</button>
+        <div class="tabs" role="tablist" aria-label="Producción de audio">
+          <button class="tab active" type="button" role="tab" data-tab="audio-folder" aria-selected="true">Montaje</button>
+          <button class="tab" type="button" role="tab" data-tab="compare" aria-selected="false">Comparar</button>
+          <button class="tab" type="button" role="tab" data-tab="logic-project" aria-selected="false">Logic</button>
+          <button class="tab" type="button" role="tab" data-tab="track-analysis" aria-selected="false">Analizar pista</button>
+          <button class="tab" type="button" role="tab" data-tab="activity" aria-selected="false">Actividad</button>
         </div>
-
-        <section class="sidebar-card">
-          <p class="section-label">Targets</p>
-          <p>`RMS + short-term` para nivel local y `integrated LUFS + true peak` para el cierre final.</p>
-        </section>
-
-        <section class="sidebar-card">
-          <p class="section-label">Output</p>
-          <p>El analisis genera segmentos, marcadores y un automation draft en JSON para luego llevarlo a Logic.</p>
-        </section>
-      </aside>
-
-      <main class="main">
-        <header class="topbar">
-          <div class="topbar-copy">
-            <p class="eyebrow">Home</p>
-            <h2>Logic Podcast Automation</h2>
-            <p>Track analysis, bounce y loudness final dentro de una sola app de trabajo.</p>
+        <nav class="app-options" aria-label="Opciones generales">
+          <button type="button" id="sessions-button" aria-haspopup="dialog" aria-controls="sessions">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7l2 3h9v12H3Z M7 13v2m3-4v6m3-5v4m3-3v2"/></svg>
+            Sesiones
+          </button>
+          <button type="button" id="options-button" aria-expanded="false" aria-controls="app-menu">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+            Opciones
+            <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+          </button>
+          <div id="app-menu" hidden>
+            <button id="open-output" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z M3 10h18"/></svg>
+              Abrir salida
+            </button>
+            <button id="open-logs" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5Z M9 9h4m-4 4h6m-6 4h6"/></svg>
+              Abrir registros
+            </button>
+            <button id="request-permissions" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>
+              Permisos
+            </button>
+            <footer><span id="python-pill">Python</span><span id="runtime-pill" role="status">Listo</span></footer>
           </div>
-          <div class="pill-row">
-            <span class="pill pill-success" id="runtime-pill">Listo</span>
-            <span class="pill pill-neutral" id="python-pill">Python</span>
-            <span class="pill pill-neutral">Markers JSON</span>
-          </div>
-        </header>
+        </nav>
+      </header>
 
-        <section class="feature-banner">
-          <div class="banner-copy">
-            <p class="section-label">Current workflow</p>
-            <h3>Podcast mix prep, content detection y master final listos para crecer.</h3>
-            <p>
-              El analisis por track ya apunta a `speech`, `music` y `other`, con borrador de
-              automation y marcadores de revision.
-            </p>
-          </div>
+      <main class="workspace">
+        <section class="tab-frame">
 
-          <div class="banner-grid">
-            <article class="stat-card">
-              <p class="stat-label">Track analysis</p>
-              <strong>RMS + short-term</strong>
-              <span>Ventanas activas, clasificacion y ganancia sugerida.</span>
-            </article>
-            <article class="stat-card">
-              <p class="stat-label">Logic workflow</p>
-              <strong>Working copy first</strong>
-              <span>El original no se toca y el bounce sigue cerrando el master.</span>
-            </article>
-            <article class="stat-card">
-              <p class="stat-label">Sessions</p>
-              <strong>1h+ friendly</strong>
-              <span>La UI aguanta sesiones largas y el proceso corre offline.</span>
-            </article>
-          </div>
-        </section>
-
-        <section class="panel-grid">
-          <section class="panel command-panel">
-            <div class="panel-header">
-              <div>
-                <p class="eyebrow">Control center</p>
-                <h3>Run Session</h3>
-                <p>Selecciona el proyecto o la carpeta que contiene el `.logicx`.</p>
-              </div>
+          <section id="transport" aria-label="Proceso actual" hidden>
+            <div class="transport-top">
+              <strong id="stage-name" role="status">Preparando</strong>
+              <span id="stage-count"></span>
+              <time id="elapsed">00:00:00</time>
+              <button id="stop" type="button" class="soft-button">Cancelar</button>
             </div>
-
-            <div class="form-grid">
-              <label class="field field-wide">
-                <span>Proyecto</span>
-                <div class="picker-row">
-                  <input id="project-path" type="text" placeholder="Selecciona un proyecto de Logic" />
-                  <button class="ghost-button" id="pick-project">Elegir</button>
+            <progress id="stage-progress" aria-label="Progreso de la etapa"></progress>
+          </section>
+          <p id="feedback" aria-live="polite" hidden></p>
+          <section class="tab-panel active" id="panel-audio-folder" role="tabpanel">
+            <div class="panel-grid">
+              <section class="product-card featured">
+                <div class="card-head">
+                  <h2>Montaje del episodio</h2>
+                  <button class="soft-button" id="pick-audio-folder" type="button">Elegir carpeta</button>
                 </div>
-              </label>
-
-              <label class="field">
-                <span>Carpeta de salida</span>
-                <div class="picker-row">
-                  <input id="output-path" type="text" placeholder="Selecciona una carpeta" />
-                  <button class="ghost-button" id="pick-output">Elegir</button>
+                <label class="field"><span>Carpeta de audios o proyecto de Logic</span>
+                  <input id="audio-folder-path" type="text" placeholder="Elige una carpeta o introduce su ruta" />
+                </label>
+                <details>
+                  <summary>Nombre, salida y configuración</summary>
+                  <div class="form-grid">
+                    <label class="field"><span>Nombre</span>
+                      <input id="audio-project-name" type="text" placeholder="Nombre de la carpeta" />
+                    </label>
+                    <label class="field"><span>Límite de archivos para pruebas</span>
+                      <input id="audio-max-tracks" type="number" min="1" step="1" placeholder="Todos" />
+                    </label>
+                    <div class="field wide">
+                      <label for="audio-output-path">Guardar en</label>
+                      <div class="picker-row">
+                        <input id="audio-output-path" type="text" placeholder="~/Desktop/LPA" />
+                        <button class="soft-button" id="pick-audio-output" type="button">Elegir</button>
+                      </div>
+                    </div>
+                    <div class="field wide">
+                      <label for="audio-config-path">Configuración JSON opcional</label>
+                      <div class="picker-row">
+                        <input id="audio-config-path" type="text" placeholder="Automática" />
+                        <button class="soft-button" id="pick-audio-config" type="button">Elegir</button>
+                      </div>
+                    </div>
+                    <button class="soft-button" id="init-audio-config" type="button">Crear plantilla</button>
+                  </div>
+                </details>
+                <div class="card-head">
+                  <h3 id="track-summary">Archivos e inicios</h3>
+                  <button class="soft-button" id="inspect" type="button">Leer tomas</button>
                 </div>
-              </label>
+                <p id="track-hint" class="helper-copy" role="status">Usa canales exportados desde el mismo inicio o tomas con tiempos de grabación. Tus audios originales se conservan.</p>
+                <details id="logic-evidence" hidden>
+                  <summary id="variant"></summary>
+                  <div id="mount-mutes"></div>
+                  <h3>Referencia guardada</h3>
+                  <p class="helper-copy">Captura de la última sesión guardada, no una lectura en vivo. Verifica los botones M y S y desmarca las tomas que no deben sonar. Para conservar muteos por región, exporta los canales desde Logic.</p>
+                  <div id="snapshot" hidden></div>
+                </details>
+                <div class="track-list" id="track-list"></div>
+                <details id="sync-panel" hidden>
+                  <summary>Palmadas y límites para plataformas</summary>
+                  <p class="helper-copy">Busca palmadas en los primeros y últimos 90 segundos. Los límites que confirmes aquí tienen prioridad sobre la detección automática. El video conserva la grabación completa.</p>
+                  <button type="button" class="soft-button" id="sync-search">Buscar palmadas</button>
+                  <p class="helper-copy" role="status" id="sync-status"></p>
+                  <div class="form-grid" id="sync-range" hidden>
+                    <label class="field">Inicio (s)<input id="sync-start" type="number" step="any" min="0" required /></label>
+                    <label class="field">Fin (s)<input id="sync-end" type="number" step="any" min="0" required /></label>
+                    <label class="check-row wide"><input type="checkbox" id="sync-apply" />
+                      <span>Usar estos límites en el análisis y el máster para plataformas</span></label>
+                  </div>
+                </details>
+                <label class="check-row" id="confirm-wrap" hidden>
+                  <input id="confirm-placement" type="checkbox" />
+                  <span>Revisé los inicios, los muteos y las pistas activas.</span>
+                </label>
+                <div class="action-row">
+                  <button class="primary-button dark" id="build-audio-project" type="button">Analizar episodio</button>
+                </div>
+              </section>
 
-              <label class="field">
-                <span>Perfil</span>
-                <select id="profile-select"></select>
-              </label>
-
-              <label class="field">
-                <span>Modo</span>
-                <select id="mode-select">
-                  <option value="run">Full run</option>
-                  <option value="prepare-mix">Prepare mix</option>
-                </select>
-              </label>
-
-              <label class="checkbox-field">
-                <input id="open-in-logic" type="checkbox" />
-                <span>Abrir copia en Logic al terminar `prepare mix`</span>
-              </label>
-            </div>
-
-            <div class="action-row">
-              <button class="primary-button" id="run-session">Run Session</button>
-              <button class="ghost-button" id="open-output">Abrir salida</button>
+              <aside class="product-card side-card">
+                <h2>Mezcla y máster</h2>
+                <p class="helper-copy">La app mide la suma antes de limitar y avisa si dos canales se refuerzan o se cancelan. Respeta el margen manual del proyecto.</p>
+                <div class="field side-field">
+                  <label for="review-project-path">Carpeta de revisión</label>
+                  <div class="picker-row">
+                    <input id="review-project-path" type="text" placeholder="Se completa al analizar" />
+                    <button class="soft-button" id="pick-review-project" type="button">Elegir</button>
+                  </div>
+                </div>
+                <label id="cuts-option" class="check-row" hidden>
+                  <input type="checkbox" id="use-cuts" /><span id="cuts-description"></span>
+                </label>
+                <label class="field side-field"><span>Perfil de salida</span>
+                  <select id="profile-select">
+                    <option value="podcast-stereo">Estéreo (−16 LUFS)</option>
+                    <option value="podcast-mono">Mono (−19 LUFS)</option>
+                  </select>
+                </label>
+                <label class="check-row"><input id="process-voice" type="checkbox" checked />
+                  <span>Nivelar fragmentos de voz</span></label>
+                <label class="field side-field" id="intensity-field"><span>Nivelación de voz</span>
+                  <select id="intensity" aria-describedby="segments-note">
+                    <option value="natural">Natural (−3 a +2 dB)</option>
+                    <option value="balanced" selected>Equilibrada (−5 a +3,5 dB)</option>
+                    <option value="intensive">Intensiva (−7 a +5 dB)</option>
+                    <option value="segments">Por segmentos (−4 a +3 dB)</option>
+                  </select>
+                  <span id="segments-note" hidden>Usa el borrador de voz también en pistas Auto. Revisa los pasajes con música.</span>
+                </label>
+                <details id="instrument-panel">
+                  <summary>Instrumento MIDI de Logic</summary>
+                  <p class="helper-copy">Solo para este episodio. Exporta la pista como audio desde el inicio de Logic. Si ya está en la mezcla, no la sumes dos veces.</p>
+                  <div class="action-row">
+                    <button class="soft-button" id="pick-instrument">Añadir audio</button>
+                    <button class="soft-button" hidden id="clear-instrument">Quitar</button>
+                  </div>
+                  <div id="instrument-settings" hidden>
+                    <p class="helper-copy" id="instrument-name"></p>
+                    <label class="field side-field">Inicio del montaje en el WAV (s)
+                      <input type="number" id="instrument-start" min="0" step="any" value="0" required>
+                    </label>
+                    <label class="field side-field">Ganancia adicional (dB)
+                      <input type="number" id="instrument-gain" min="-96" max="24" step="any" value="0" required>
+                    </label>
+                  </div>
+                </details>
+                <label class="check-row"><input id="auto-claps" type="checkbox" checked />
+                  <span>Recortar por palmadas en plataformas</span></label>
+                <p class="helper-copy option-note">Busca una pausa segura después de la palmada inicial y antes de la final. Solo en episodios individuales. Revisa las marcas en Comparar.</p>
+                <label class="check-row"><input id="shorten" type="checkbox" />
+                  <span>Acortar silencios de 5 s o más</span></label>
+                <p class="helper-copy option-note">Deja 2 s de pausa en el máster para plataformas.</p>
+                <label class="check-row"><input id="video-master" type="checkbox" checked />
+                  <span>Generar también audio continuo para video</span></label>
+                <p class="helper-copy option-note">Conserva las palmadas y todos los tramos intermedios. Los cortes solo afectan a plataformas.</p>
+                <label class="check-row"><input id="project-bounce" type="checkbox" checked />
+                  <span>Guardar también en <b>bounce-auto</b></span></label>
+                <p class="helper-copy option-note">Los WAV finales se guardan en la carpeta del proyecto. Si está en la nube, se sincronizarán.</p>
+                <label class="check-row"><input id="export-stems" type="checkbox" />
+                  <span>Exportar pistas alineadas para Logic</span></label>
+                <div class="action-row">
+                  <button class="primary-button" id="render-audio-master" type="button">Generar máster offline</button>
+                </div>
+                <p id="analysis-ready" role="status" class="helper-copy"></p>
+                <label id="analysis-points" class="field side-field" hidden>
+                  <span>Marcadores del montaje original</span>
+                  <select id="analysis-markers"></select>
+                </label>
+                <details>
+                  <summary>Procesar varios episodios</summary>
+                  <p class="helper-copy">Para conservar límites confirmados agrega revisiones ya analizadas. No se buscan palmadas en lote ni se adjunta el instrumento individual. Si falta un inicio, se pasa al siguiente episodio.</p>
+                  <ol id="queue"></ol>
+                  <div class="action-row">
+                    <button class="soft-button" id="add-episode">Agregar carpetas</button>
+                    <button class="primary-button dark" id="run-batch">Iniciar lote</button>
+                  </div>
+                </details>
+              </aside>
             </div>
           </section>
 
-          <section class="panel analysis-panel">
-            <div class="panel-header">
-              <div>
-                <p class="eyebrow">Track detail</p>
-                <h3>Analyze Track</h3>
-                <p>Genera segmentos, clasificacion, marcadores y automation draft en JSON.</p>
-              </div>
-            </div>
-
-            <div class="form-grid analysis-grid">
-              <label class="field field-wide">
-                <span>Track de audio</span>
-                <div class="picker-row">
-                  <input id="track-path" type="text" placeholder="Selecciona un wav, aif, aiff o caf" />
-                  <button class="ghost-button" id="pick-track">Elegir</button>
+          <section class="tab-panel" id="panel-compare" role="tabpanel" hidden>
+            <section class="product-card comparison">
+              <div class="card-head">
+                <div>
+                  <h2 id="review-title">Comparar másteres</h2>
+                  <p class="helper-copy" id="review-level">Abre hasta dos másteres y una referencia sin cortes del mismo montaje.</p>
                 </div>
-              </label>
-
-              <label class="field field-wide">
-                <span>Reporte JSON</span>
-                <input id="track-report" type="text" placeholder="Ruta opcional del reporte" />
-              </label>
-
-              <label class="field">
-                <span>Ventana (s)</span>
-                <input id="window-seconds" type="number" min="0.05" step="0.05" value="0.25" />
-              </label>
-
-              <label class="field">
-                <span>Delta (dB)</span>
-                <input id="delta-db" type="number" min="1" step="0.5" value="6.0" />
-              </label>
-
-              <label class="field">
-                <span>Silence top dB</span>
-                <input id="silence-top-db" type="number" min="10" step="1" value="35.0" />
-              </label>
-            </div>
-
-            <div class="action-row">
-              <button class="secondary-button" id="analyze-track">Analyze Track</button>
-            </div>
+                <div class="tools">
+                  <button class="soft-button" id="pick-reference" hidden>Añadir referencia</button>
+                  <button class="soft-button" id="replace-version" hidden>Cambiar versión</button>
+                  <button class="soft-button" id="pick-versions">Abrir revisiones</button>
+                </div>
+              </div>
+              <p id="compare-status" class="helper-copy" role="status"></p>
+              <section id="review-info" hidden>
+                <section class="deck" aria-label="Reproducción completa">
+                  <div id="listen">
+                    <div class="transport-buttons">
+                      <button id="restart" title="Volver al inicio" aria-label="Volver al inicio"><svg viewBox="0 0 24 24"><path d="M5 5h2v14H5zM19 5v14L8 12z"/></svg></button>
+                      <button id="previous-cut" title="Cambio anterior" aria-label="Cambio anterior"><svg viewBox="0 0 24 24"><path d="M11 5v14L2 12zM21 5v14l-9-7z"/></svg></button>
+                      <button id="play" aria-label="Reproducir" title="Reproducir (espacio)"><svg viewBox="0 0 24 24"><path d="M6 4v16l14-8z"/></svg></button>
+                      <button id="next-cut" title="Cambio siguiente" aria-label="Cambio siguiente"><svg viewBox="0 0 24 24"><path d="M3 5v14l9-7zM13 5v14l9-7z"/></svg></button>
+                    </div>
+                    <div class="lcd">
+                      <span id="edition"></span><strong id="cursor"></strong><time id="full-time"></time>
+                    </div>
+                    <div class="monitor">
+                      <div class="mode" aria-label="Audio">
+                        <button id="listen-master" aria-pressed="true">Máster</button>
+                        <button id="listen-before" aria-pressed="false">Sin procesar</button>
+                      </div>
+                      <label class="volume"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9h4l5-5v16l-5-5H2zm12-2q5 5 0 10l-1-2q3-3 0-6zm3-3q9 8 0 16l-1-2q7-6 0-12z"/></svg><input aria-label="Volumen de escucha" id="volume" type="range" min="0" max="1" value="1" step=".01"></label>
+                    </div>
+                  </div>
+                  <div class="timeline-tools">
+                    <button id="edit-toggle" type="button" aria-expanded="false" aria-controls="edit-panel">
+                      <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8 8l13 13M8 16L21 3"/></svg>
+                      Recortar
+                    </button>
+                    <div id="clap-list" aria-label="Palmadas en el montaje original"></div>
+                    <div class="zoom-tools" role="group" aria-label="Escala de tiempo">
+                      <button id="zoom-out" type="button" aria-label="Alejar" title="Alejar">−</button>
+                      <output id="zoom-value">1×</output>
+                      <button id="zoom-in" type="button" aria-label="Ampliar" title="Ampliar">+</button>
+                      <button id="zoom-reset" type="button">Ver todo</button>
+                    </div>
+                  </div>
+                  <div id="edit-panel" hidden>
+                    <div class="edit-tools">
+                      <div><button id="mark-in" type="button" title="Usar el cabezal como inicio">Inicio aquí</button>
+                        <input id="cut-in" type="text" aria-label="Inicio en el original" placeholder="00:00.00"></div>
+                      <div><button id="mark-out" type="button" title="Usar el cabezal como fin">Fin aquí</button>
+                        <input id="cut-out" type="text" aria-label="Fin en el original" placeholder="00:00.00"></div>
+                      <select id="cut-mode" aria-label="Operación de recorte">
+                        <option value="remove">Quitar selección</option><option value="keep">Conservar selección</option>
+                      </select>
+                      <button id="save-cut" type="button">Crear versión</button>
+                    </div>
+                    <p id="cut-hint" role="status"></p>
+                  </div>
+                  <div class="arrange">
+                    <div class="timeline-top">
+                      <div class="original-clock">Original <time id="original-clock"></time></div>
+                      <div class="time-track">
+                        <div id="change-flags"></div>
+                        <div class="ruler" id="ruler" aria-hidden="true"></div>
+                        <input type="range" min="0" value="0" step="0.01" id="seek" aria-label="Posición en el montaje original" />
+                      </div>
+                    </div>
+                    <div id="recent-items" aria-label="Versiones"></div>
+                    <div id="pan-row" class="timeline-top" hidden>
+                      <label for="timeline-pan">Desplazar vista</label>
+                      <input type="range" id="timeline-pan" min="0" max="1" step="any" value="0">
+                    </div>
+                    <div class="timeline-top meter">
+                      <div class="meter-legend">
+                        <div class="level-mode">
+                          <strong>LUFS (3 s)</strong>
+                          <button id="difference" type="button" aria-pressed="false">Diferencia</button>
+                        </div>
+                        <div id="level-values"></div>
+                        <span id="level-target"></span>
+                      </div>
+                      <div class="wave" id="level-chart">
+                        <canvas width="3000" height="300" aria-label="Sonoridad de los másteres y mezcla sin procesar"></canvas>
+                        <span id="meter-status" role="status"></span>
+                      </div>
+                    </div>
+                    <div class="timeline-top meter" id="gain-line" hidden>
+                      <div class="meter-legend">
+                        <label for="gain-track" id="gain-label">Ganancia de voz</label>
+                        <select id="gain-track"></select>
+                      </div>
+                      <div class="wave" id="gain-chart">
+                        <canvas width="3000" height="156" aria-label="Ganancia dinámica en dB de la pista seleccionada"></canvas>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="statusline"><span id="listen-label" role="status"></span><span id="delta"></span></div>
+                  <div class="headroom">
+                    <span id="pcm-status" role="status"></span>
+                    <select id="peak-list" aria-label="Revisar picos antes del limitador" hidden></select>
+                  </div>
+                </section>
+                <div class="edit-grid">
+                  <section>
+                    <h3 id="cut-title"></h3>
+                    <div id="cut-list"></div>
+                  </section>
+                  <section>
+                    <label class="field"><span id="marker-title">Marcadores</span>
+                      <select id="markers" aria-label="Ir al marcador"></select>
+                    </label>
+                    <p class="helper-copy" role="status" id="review-warning"></p>
+                  </section>
+                </div>
+                <details id="excerpt">
+                  <summary>Comparar 15 s a volumen similar</summary>
+                  <div class="tools">
+                    <button class="soft-button" id="sample-master">Máster</button>
+                    <button class="soft-button" id="sample-before">Sin procesar</button>
+                    <audio id="player" controls preload="metadata"></audio>
+                  </div>
+                </details>
+                <footer class="tools">
+                  <strong id="review-name"></strong>
+                  <button class="open-button" id="show-render">Ver archivos</button>
+                  <button id="open-delivery" class="open-button" hidden>Abrir entrega</button>
+                </footer>
+              </section>
+            </section>
           </section>
-        </section>
 
-        <section class="panel log-panel">
-          <div class="panel-header">
-            <div>
-              <p class="eyebrow">Live output</p>
-              <h3>Activity</h3>
-              <p>Logs en vivo del proceso y errores claros cuando algo necesita atencion.</p>
-            </div>
-            <button class="ghost-button" id="clear-log">Limpiar</button>
-          </div>
-          <div class="log-surface" id="log-surface"></div>
+          <section class="tab-panel" id="panel-logic-project" role="tabpanel" hidden>
+            <section class="product-card">
+              <div class="card-head">
+                <div>
+                  <h2>Proyecto de Logic</h2>
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <label class="field wide">
+                  <span>Proyecto original</span>
+                  <div class="picker-row">
+                    <input id="project-path" type="text" placeholder="Selecciona .logicx o project folder" />
+                    <button class="soft-button" id="pick-project" type="button">Elegir</button>
+                  </div>
+                </label>
+
+                <section id="logic-mutes" class="wide"></section>
+                <h3 class="wide">Copia de trabajo</h3>
+                <label class="field wide">
+                  <span>Salida para la copia</span>
+                  <div class="picker-row">
+                    <input id="output-path" type="text" placeholder="~/Desktop/LPA" />
+                    <button class="soft-button" id="pick-output" type="button">Elegir</button>
+                  </div>
+                </label>
+
+                <label class="field">
+                  <span>Modo</span>
+                  <select id="mode-select">
+                    <option value="prepare-mix">Preparar copia</option>
+                    <option value="run">Preparar y hacer bounce (experimental)</option>
+                  </select>
+                </label>
+
+                <label class="check-row">
+                  <input id="open-in-logic" type="checkbox" />
+                  <span>Abrir copia</span>
+                </label>
+                <label class="check-row wide"><input id="logic-delivery" type="checkbox" checked />
+                  <span>Guardar bounce y máster en bounce-auto del proyecto original al hacer bounce.</span>
+                </label>
+              </div>
+
+              <div class="action-row">
+                <button class="primary-button dark" id="run-session" type="button">Ejecutar en Logic</button>
+              </div>
+              <p class="helper-copy">Siempre se crea una copia con el nombre original + improved. El proyecto original queda intacto.</p>
+            </section>
+          </section>
+
+          <section class="tab-panel" id="panel-track-analysis" role="tabpanel" hidden>
+            <section class="product-card">
+              <div class="card-head">
+                <div>
+                  <p class="eyebrow">Track Analysis</p>
+                  <h3>Analizar una pista</h3>
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <label class="field wide">
+                  <span>Audio</span>
+                  <div class="picker-row">
+                    <input id="track-path" type="text" placeholder="wav, aif, aiff, caf, mp3" />
+                    <button class="soft-button" id="pick-track" type="button">Elegir</button>
+                  </div>
+                </label>
+
+                <label class="field wide">
+                  <span>Reporte JSON</span>
+                  <input id="track-report" type="text" placeholder="Opcional" />
+                </label>
+
+                <label class="field">
+                  <span>Ventana</span>
+                  <input id="window-seconds" type="number" min="0.05" step="0.05" value="0.25" />
+                </label>
+
+                <label class="field">
+                  <span>Delta</span>
+                  <input id="delta-db" type="number" min="1" step="0.5" value="6.0" />
+                </label>
+
+                <label class="field">
+                  <span>Silence</span>
+                  <input id="silence-top-db" type="number" min="10" step="1" value="35.0" />
+                </label>
+              </div>
+
+              <div class="action-row">
+                <button class="primary-button dark" id="analyze-track" type="button">Analizar track</button>
+              </div>
+            </section>
+          </section>
+
+          <section class="tab-panel" id="panel-activity" role="tabpanel" hidden>
+            <section class="product-card console-card">
+              <div class="card-head">
+                <div>
+                  <p class="eyebrow">Activity</p>
+                  <h3>Consola</h3>
+                </div>
+                <button class="soft-button" id="clear-log" type="button">Limpiar</button>
+              </div>
+              <div class="log-surface" id="log-surface"></div>
+            </section>
+          </section>
         </section>
       </main>
     </div>
 
+    <dialog id="sessions" aria-labelledby="sessions-title">
+      <header>
+        <h2 id="sessions-title">Sesiones</h2>
+        <button id="sessions-close" aria-label="Cerrar sesiones" type="button">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 3 10 10M13 3 3 13" stroke="currentColor" stroke-width="1.7"/></svg>
+        </button>
+      </header>
+      <div class="session-columns">
+        <aside>
+          <input type="search" id="session-search" placeholder="Buscar sesiones" aria-label="Buscar sesiones" />
+          <div id="session-list"></div>
+        </aside>
+        <form id="session-form">
+          <h3 id="session-heading">Trabajo actual</h3>
+          <label class="field">Nombre<input id="session-title" required maxlength="140" placeholder="Podcast y episodio" /></label>
+          <label class="field">Notas<textarea id="session-notes" maxlength="4000" rows="4" placeholder="Qué cambiaste y qué falta escuchar"></textarea></label>
+          <p id="session-summary"></p>
+          <label id="session-history" class="field" hidden>Guardados anteriores<select id="session-revisions"></select></label>
+          <p id="session-message" role="status"></p>
+          <div class="session-actions">
+            <button type="button" id="session-copy" class="soft-button" hidden>Guardar copia</button>
+            <button type="submit" class="primary-button" id="session-action">Guardar sesión</button>
+          </div>
+        </form>
+      </div>
+      <footer>Solo en este Mac. Se guardan ajustes y referencias, no copias del audio.</footer>
+    </dialog>
     <script src="app.js"></script>
+    <script src="review.js"></script>
+    <script src="levels.js"></script>
+    <script src="compare.js"></script>
+    <script src="timeline.js"></script>
+    <script src="sessions.js"></script>
   </body>
 </html>

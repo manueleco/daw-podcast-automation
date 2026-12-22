@@ -13,12 +13,16 @@ dependencies = []
 [project.optional-dependencies]
 analysis = [
   "numpy>=1.26",
+  "scipy>=1.11",
   "librosa>=0.10",
   "soundfile>=0.12",
+  "webrtcvad-wheels>=2.0.14",
 ]
 app = [
   "pywebview>=5.4",
+  "pyobjc-framework-ApplicationServices>=10; sys_platform == 'darwin'",
 ]
+build = ["pyinstaller>=6.17,<7"]
 
 [project.scripts]
 daw-podcast-automation = "daw_podcast_automation.cli:main"
@@ -28,3 +32,6 @@ package-dir = {"" = "src"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+daw_podcast_automation = ["gui_assets/*"]

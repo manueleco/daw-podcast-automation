@@ -1,61 +1,64 @@
-# daw-podcast-automation
+# Logic Podcast Automation
 
-MVP para automatizar una pasada de postproduccion de podcast sobre proyectos de Logic Pro sin tocar los originales.
+Aplicación local de macOS para preparar, mezclar y revisar podcasts multipista. Genera un máster para plataformas y, opcionalmente, un WAV continuo para sincronizar video. Incluye comparación antes/después, marcadores e informe de niveles. El flujo principal no requiere abrir Logic.
 
-La app de escritorio se presenta como `Logic Podcast Automation`.
+## Primer episodio
 
-La idea base del repo es esta:
+1. Abre tu compilación de `Logic Podcast Automation.app` en `dist/` y elige **Montaje**. La app incluye Python; requiere `ffmpeg` y `ffprobe` instalados en el Mac.
+2. Elige la carpeta de un episodio. Si ya hay cortes, ediciones o comping en Logic, exporta cada canal desde el mismo inicio hasta el mismo final. Los archivos crudos no contienen necesariamente ese montaje.
+3. Comprueba los inicios, excluye tomas descartadas y elige **Voz** solo para diálogo dedicado. Deja **Auto** para micrófonos mixtos. En episodios individuales, **Recortar por palmadas en plataformas** está activo por defecto. Desmárcalo si no usaste esas referencias. Puedes confirmar otros límites antes de analizar.
+4. Pulsa **Analizar episodio**, elige la intensidad de voz y, si falta un instrumento MIDI, añade su exportación de Logic como audio. Pulsa **Generar máster offline**. Activa la exportación de pistas si vas a llevar la mezcla a Logic.
+5. En **Comparar**, pulsa una onda o la gráfica de LUFS y usa Play o la barra espaciadora. Alterna con las letras de cada versión. **Diferencia** amplía la separación de los másteres en LU. Los números amarillos saltan a tres segundos antes de cada cambio. Abre **Ver archivos** para encontrar `master.wav` y `render_report.json`. Un control técnico correcto no sustituye la escucha.
 
-- detectar proyectos de Logic
-- crear una copia de trabajo
-- alinear voces por archivo antes del bounce cuando los nombres lo permiten
-- abrir el proyecto en Logic y generar un bounce
-- medir loudness del bounce
-- corregir nivel final para dejar el episodio listo para distribucion
+6. Usa **+** y el desplazamiento horizontal para acercarte a una palmada. **Ver todo** restablece la vista. En **Recortar**, arrastra sobre la onda y elige **Quitar selección** o **Conservar selección**. **Crear versión** vuelve a medir el máster y abre la comparación con el anterior. [Cómo revisar los cortes](docs/offline.md#editar-desde-el-reproductor).
 
-## Estado actual
+La revisión y los informes se guardan en `~/Desktop/LPA`. El render offline entrega también los WAV en `bounce-auto/` en la raíz del proyecto salvo que desactives esa opción. Los recortes del reproductor quedan aparte en la revisión, no sustituyen esas entregas. Si usas almacenamiento en nube, el proveedor podrá sincronizarlos. **Video puede incluir conversaciones previas y posteriores. No lo publiques sin editar.** No se modifican las grabaciones. Conserva las fuentes en su ubicación para volver a mezclar. La pestaña **Logic** sí crea una copia independiente con el sufijo `improved`.
 
-Ya esta montada la base del proyecto:
+La app muestra la etapa, el avance de mezcla y el tiempo transcurrido. Puedes cancelar el proceso offline. Para comparar dos entregas del mismo montaje usa **Comparar > Abrir revisiones**. En **Opciones** encontrarás permisos, salida, registros y estado. El botón **Leer pistas de Logic** es experimental y no excluye archivos.
 
-- repo inicial
-- CLI en Python
-- perfiles iniciales de podcast
-- prepare mix base para audios de voz
-- analisis por ventanas con RMS, short-term loudness y clasificacion heuristica
-- capa opcional de research con Essentia para envelope, QC y contraste de EBU short-term
-- automatizacion base para abrir Logic y lanzar bounce
-- medicion y correccion de loudness con ffmpeg
-- documento de MVP
-- tablero de seguimiento en root
-- notas internas ignoradas por git
-- desktop app con layout tipo app macOS y logs embebidos
-- logs persistentes en `runtime-logs/`
+Usa **Añadir referencia** para fijar una revisión continua del mismo montaje como pista **V**. Pulsa una palmada para escucharla con un segundo de contexto. **Diferencia** sigue comparando las dos versiones principales. El indicador de clipping corresponde al máster seleccionado. **Antes del limitador** muestra los instantes de mayor nivel en la suma, no necesariamente distorsión en el WAV.
 
-## Alcance del MVP
+La app mide la suma antes del primer limitador y calcula una atenuación fija por episodio. Si dos canales se refuerzan o tienen polaridad opuesta de forma sostenida, **Comparar** muestra un aviso sin cambiar los faders. Para usar un ajuste manual, indica `bus_trim_db` entre -24 y 0 en `audio-folder-config.json`. Para volver al automático, usa `"auto"`. Con doble entrega, solo plataformas aplica los recortes. El WAV de video conserva el montaje continuo, incluidas las palmadas y los tramos intermedios.
 
-En esta primera etapa vamos a resolver el flujo y las decisiones tecnicas antes de meternos de lleno con la automatizacion completa de Logic Pro.
+Usa **Sesiones** o **⌘S** para guardar el trabajo antes de cambiar de podcast. Puedes añadir notas, recuperar una versión anterior o guardar una copia. Las sesiones son locales y no duplican los archivos de audio.
 
-Objetivo del MVP:
+- [Guía de operación, configuración, QC y lotes](docs/offline.md)
+- [Estado del proyecto](PROJECT_TODO.md)
 
-- no modificar los `.logicx` o paquetes originales
-- trabajar siempre sobre una copia
-- dejar una salida coherente para podcast y streaming
-- preparar una capa de automatizacion compatible con Logic Pro
+## Desarrollo en macOS
 
-Fuera de alcance por ahora:
+Se necesita Python 3.11 o posterior y FFmpeg. Con Homebrew, si faltan las herramientas de audio, instala `brew install ffmpeg`.
 
-- editar internamente archivos del proyecto de Logic
-- mezclar cada track con criterio creativo variable
-- UI final de macOS
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -e '.[analysis,app,build]'
+.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python -m daw_podcast_automation.gui
+.venv/bin/python scripts/build_icon.py
+./build-macos-app.command --standalone
+```
 
-## Targets iniciales
+El paquete de `dist/` incluye la interfaz y el motor de Python, no los binarios externos de FFmpeg. Es una compilación local, no una distribución notarizada. Al reconstruir, conserva fuera de `dist/` cualquier versión que quieras mantener. Sin `--standalone`, el comando genera un lanzador en la raíz que depende del repositorio y de `.venv`.
 
-- `podcast-stereo`: `-16 LUFS`, `<= -1 dBTP`, `48 kHz`
-- `podcast-mono`: `-19 LUFS`, `<= -1 dBTP`, `48 kHz`
+## Perfiles internos
+
+| Perfil | Integrated | True peak máximo | WAV |
+| --- | ---: | ---: | --- |
+| podcast-stereo | -16 LUFS | -1 dBTP | 48 kHz, 24 bits, 2 canales |
+| podcast-mono | -19 LUFS | -1 dBTP | 48 kHz, 24 bits, 1 canal |
+
+Son objetivos de mezcla configurados en `profiles.py`, no garantías de aceptación por todas las plataformas. El render offline vuelve a medir el archivo final y admite hasta 0,5 LU de desviación.
 
 ## Estructura
 
-- `PROJECT_TODO.md`: tablero principal del proyecto
+- `PROJECT_TODO.md`: dashboard rapido del proyecto
+- `IN_PROGRESS.md`: frentes activos
+- `TODO.md`: backlog priorizado
+- `DONE.md`: entregables completados
+- `WORKED.md`: aprendizajes que ya funcionaron
+- `NOT_WORKED.md`: fallos y fragilidades conocidas
+- `AUDIO_STRATEGY.md`: estrategia tecnica para masters publicables
+- `BRANCHING.md`: convencion de ramas
 - `docs/logic-pro-mvp.md`: definicion del MVP
 - `config/podcast-default.yaml`: ejemplo de configuracion
 - `src/daw_podcast_automation/`: codigo base del CLI
@@ -63,65 +66,38 @@ Fuera de alcance por ahora:
 - `src/daw_podcast_automation/gui.py`: app de escritorio con ventana propia
 - `src/daw_podcast_automation/gui_assets/`: interfaz y estilos de la app
 - `build-macos-app.command`: builder de la app clickable
-- `runtime-logs/`: logs generales, errores y sesiones
+- `src/daw_podcast_automation/sessions.py`: historial local de la aplicación
 - `.internal/`: notas operativas fuera de commit
 
-## Uso rapido
+## CLI
 
 ```bash
-python3 -m pip install -e .
-python3 -m pip install -e '.[analysis]'
+source .venv/bin/activate
 daw-podcast-automation scan --root "/ruta/a/proyectos"
 daw-podcast-automation profile --name podcast-stereo
 daw-podcast-automation plan --source "/ruta/episodio.logicx" --profile podcast-stereo
 daw-podcast-automation prepare-mix --source "/ruta/episodio.logicx" --profile podcast-stereo --open-in-logic
+daw-podcast-automation audio-folder-init --source "/ruta/carpeta-audios" --output "/ruta/audio-folder-config.json"
+daw-podcast-automation inspect-episode --source "/ruta/carpeta-audios" --sync-marks
+daw-podcast-automation audio-folder-project --source "/ruta/carpeta-audios" --config "/ruta/audio-folder-config.json" --output-root "/ruta/salida"
+daw-podcast-automation audio-folder-render --project "/ruta/salida/review-project" --video --project-bounce
+daw-podcast-automation audio-folder-batch --source "/ruta/uno" --source "/ruta/dos" --output-root "/ruta/salida"
 daw-podcast-automation analyze-track --input "/ruta/track.wav" --report "/ruta/track-analysis.json" --profile podcast-stereo
 daw-podcast-automation essentia-analyze-track --input "/ruta/track.wav" --report "/ruta/track-essentia.json" --profile podcast-stereo
 daw-podcast-automation compare-analysis-backends --input "/ruta/track.wav" --comparison-report "/ruta/track-compare.json" --profile podcast-stereo
 daw-podcast-automation measure --input "/ruta/bounce.wav" --profile podcast-stereo
 daw-podcast-automation correct --input "/ruta/bounce.wav" --output "/ruta/bounce-master.wav" --profile podcast-stereo
 daw-podcast-automation final-master --input "/ruta/bounce.wav" --output "/ruta/bounce-master.wav" --profile podcast-stereo
-daw-podcast-automation logic-marker-list --source "/ruta/episodio.logicx"
-daw-podcast-automation logic-marker-create --source "/ruta/episodio.logicx" --name "Dialogo Intro"
+daw-podcast-automation logic-marker-list --source "/ruta/copia.logicx"
+daw-podcast-automation logic-marker-create --source "/ruta/copia.logicx" --name "Dialogo Intro"
 daw-podcast-automation run --source "/ruta/episodio.logicx" --profile podcast-stereo
 ```
 
-## Launcher macOS
+## Logic Pro
 
-Para generar la app clickable:
+**Preparar copia** duplica el paquete o la carpeta de proyecto, ajusta la ganancia base de archivos de voz detectables y permite abrir la copia. No es el motor de mezcla offline. Consolida primero los recursos externos. El bounce con `run` sigue siendo experimental: depende del idioma de Logic, del foco de ventana y de los permisos de Accesibilidad y Automatización del proceso que ejecuta la app. Si falla, exporta un WAV manualmente y usa `final-master`.
 
-```bash
-./build-macos-app.command
-```
-
-Esto crea `Logic Podcast Automation.app` en el root del repo. Al abrirla:
-
-- abre una ventana propia de escritorio
-- permite lanzar `Full run` o `Prepare mix`
-- permite correr `Analyze track`
-- muestra logs y estado del proceso dentro de la app
-- usa el mismo perfil para los targets de analisis y master
-- deja rastro en `runtime-logs/` para depurar errores luego
-
-## Permisos
-
-La parte de UI para Logic Pro necesita permisos de `Accessibility` y `Automation` para la app desde la que ejecutes el script.
-
-## Estado del plugin setup
-
-La insercion/configuracion automatica de plugins stock de Logic todavia no esta implementada. El flujo actual prepara ganancia base de voces, hace bounce y corrige el master final.
-
-## Estado de track analysis
-
-`Analyze track` ahora genera un JSON con:
-
-- ventanas con `RMS`, `momentary` y `short-term loudness`
-- clasificacion heuristica `speech`, `music` u `other`
-- segmentos consolidados
-- marcadores tipo `Dialogo` y `Musica`
-- borrador de automation de volumen para futura traduccion a Logic
-
-La escritura directa de esos puntos y marcadores dentro de Logic sigue pendiente.
+Los comandos de marcadores actúan sobre la sesión y el cabezal actuales. Úsalos solo en una copia. No hay escritura automática completa de marcadores por tiempo, curvas de volumen ni inserción de plugins nativos. Los efectos de la mezcla offline están impresos en las pistas exportadas.
 
 ## Estado de Essentia
 
@@ -145,32 +121,6 @@ Motivo:
 - Essentia aporta cosas buenas, pero en este Mac fallo la instalacion por build nativo y dependencias de toolchain
 - no conviene volverlo ruta critica del MVP hasta validarlo sobre episodios reales y un setup estable
 
-## Estado de marker automation
+## Privacidad y diagnóstico
 
-Ya esta resuelto este tramo:
-
-- abrir `Marker List`
-- crear marker en el playhead actual
-- renombrar marker por Accessibility
-
-Lo que sigue pendiente es el posicionamiento exacto por tiempo desde JSON y luego la traduccion de `automation_draft` a la lane de `Volume`.
-
-## Logs
-
-Cuando corras la app o el CLI quedan trazas en:
-
-- `runtime-logs/general.log`
-- `runtime-logs/errors.log`
-- `runtime-logs/sessions/`
-
-## Sesiones largas
-
-Tracks de mas de 1 hora y proyectos con 4 a 10 tracks son un caso valido para esta arquitectura. El analisis y el bounce son procesos offline y lineales, asi que tardaran, pero no dependen de tener clips cortos.
-
-## Siguiente foco
-
-- validar el bounce real sobre un proyecto de Logic
-- ajustar la navegacion del dialogo de bounce segun la UI real
-- añadir fallback manual-asistido si la UI cambia
-- mejorar la deteccion de voces y el prepare mix por track
-- sumar VAD a `analyze-track` para excluir musica y ruido antes de proponer automatizacion
+La app no necesita subir audios. **Actividad** muestra el avance y las rutas locales. Busca `general.log`, `errors.log` y `sessions/` en `~/Library/Logs/Logic Podcast Automation`. La biblioteca de trabajo está en `~/Library/Application Support/Logic Podcast Automation/Sessions`. Configuraciones, informes, sesiones y logs pueden contener rutas absolutas y nombres de participantes. No los publiques. Usa datos sintéticos en pruebas y revisa `git status --short` y `git diff --cached` antes de publicar.

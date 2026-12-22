@@ -196,7 +196,7 @@ def _run_osascript(script: str, *, require_ui: bool) -> str:
         )
     if require_ui and ("not allowed to send keystrokes" in message.lower() or "(1002)" in message):
         raise LogicAutomationError(
-            "macOS esta bloqueando el envio de keystrokes. Activa Accessibility y, si hace falta, Input Monitoring para Logic Podcast Automation.app o para Terminal segun desde donde lo abras. Luego vuelve a abrir la app."
+            "macOS esta bloqueando el envio de keystrokes. Activa Accessibility y, si hace falta, Input Monitoring para el proceso que lanza la automatizacion: Logic Podcast Automation.app, Terminal o el Python del .venv si la app lo abre por detras. Luego cierra y vuelve a abrir la app."
         )
     raise LogicAutomationError(message)
 

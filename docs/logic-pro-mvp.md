@@ -1,5 +1,7 @@
 # Logic Pro MVP
 
+Diseño inicial de la integración nativa. Para el flujo que ya se puede ejecutar sin Logic, ver [Producción offline](offline.md). Las fases de este documento no son una lista de funcionalidades entregadas.
+
 ## Objetivo
 
 Construir un flujo repetible para preparar episodios de podcast en Logic Pro con una salida lista para distribucion, manteniendo los proyectos originales intactos.

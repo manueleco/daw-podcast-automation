@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from .paths import DEFAULT_OUTPUT_ROOT
 from .profiles import PodcastProfile
 
 LOGIC_PROJECT_SUFFIX = ".logicx"
@@ -121,7 +122,6 @@ def build_run_plan(
     output_root: Path | None = None,
 ) -> RunPlan:
     source_project = resolve_logic_project_path(source_project)
-    timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     source_container = get_logic_project_container(source_project)
     if source_container == source_project:
         base_name = source_project.stem
@@ -130,15 +130,12 @@ def build_run_plan(
         base_name = source_container.name
         suffix = ""
 
-    if output_root is None:
-        output_root = source_container.parent
-    else:
-        output_root = output_root.expanduser().resolve()
+    output_root = DEFAULT_OUTPUT_ROOT if output_root is None else output_root.expanduser().resolve()
 
-    working_copy = output_root / f"{base_name}__podcast-pass-{timestamp}{suffix}"
+    working_copy = _build_improved_project_path(output_root, base_name=base_name, suffix=suffix)
 
     steps = (
-        "Crear copia de trabajo del proyecto de Logic.",
+        "Crear copia de trabajo del proyecto de Logic sin tocar el original.",
         "Abrir la copia en Logic Pro.",
         f"Aplicar perfil {profile.name}.",
         "Hacer bounce temporal para medicion.",
@@ -155,3 +152,12 @@ def build_run_plan(
         target_true_peak_dbtp=profile.true_peak_dbtp,
         steps=steps,
     )
+
+
+def _build_improved_project_path(output_root: Path, *, base_name: str, suffix: str) -> Path:
+    preferred = output_root / f"{base_name} improved{suffix}"
+    if not preferred.exists():
+        return preferred
+
+    timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    return output_root / f"{base_name} improved {timestamp}{suffix}"
