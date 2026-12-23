@@ -4,6 +4,14 @@ Este archivo guarda aprendizajes que ya demostraron valor en el proyecto. La ide
 
 ## Base del proyecto
 
+- En la importación MIDI, descartar el mapa de tempo entrante y usar el tempo constante de la canción. Verificar los nombres de las regiones y sus mutes al reabrir. Comparar por separado las notas y las muestras PCM con referencias independientes.
+
+- Validar los silencios contra las entradas y la suma procesada antes de recortar. La ganancia puede revelar conteos que una entrada sola clasifica como silencio.
+- Para transferir música, importar XML con un rol por pista, no un solo rol compartido. Comprobar regiones, inicio, mute y solo tras reabrir el proyecto guardado. Las pilas cerradas pueden ocultar pistas.
+- Para MIDI, contrastar las notas con los ataques de audio, no solo el inicio de la región. Revisar notas sostenidas, pedal y eventos idénticos entre pistas. Si la exportación general está vacía, comprobar la selección de regiones antes de concluir que no hay notas.
+- Un MIDI válido con tempo y compás puede no contener ninguna nota. En una copia temporal, seleccionar solo regiones de instrumento y comprobar su mute antes de exportar. No reactivar ninguna pista en el máster. Si se exporta una sola región, comprobar si el primer evento usa el reloj del proyecto o el de esa región.
+- Al guardar, Logic puede añadir metadatos de forma de onda al WAV. Para validar una copia importada, contrastar canales, frecuencia, número de muestras y el hash de las muestras PCM, no solo el tamaño del contenedor.
+
 - Para comparar nivelaciones, mantener el instrumento, la suma sin procesar y los cortes idénticos. Comparar LUFS por ventanas además del valor integrado; repetir la comprobación en la app compilada.
 - Probar en la interfaz dos recortes consecutivos sobre un episodio sintético: quitar un tramo, conservar otra selección y comparar el video byte por byte con el previo.
 - Verificar que el video retiene un tono intermedio eliminado en plataformas. Contrastar la sincronía con una referencia continua antes, durante y después del corte.
@@ -19,6 +27,9 @@ Este archivo guarda aprendizajes que ya demostraron valor en el proyecto. La ide
 - Mantener los proyectos originales intactos y trabajar sobre copias sigue siendo la decision correcta.
 
 ## Loudness y master final
+
+- Medir una toma antes de sumar y volver a medir el fragmento en cada entrega permite distinguir una entrada al límite de una sobrecarga del WAV. Comparar por separado las voces y los ataques de instrumentos.
+- Antes de cambiar el bounce en la copia, anotar destinos y resolución. Restaurar los valores observados, cancelar y volver a abrir el panel para comprobarlos. En la prueba local persistieron sin hacer otra exportación. No fijar una resolución o destino universal.
 
 - `ffmpeg loudnorm` funciona bien para medir `integrated LUFS`, `true peak` y corregir el master final.
 - La correccion posterior al bounce es una ruta razonable para cerrar el target de entrega.

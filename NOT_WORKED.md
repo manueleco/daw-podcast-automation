@@ -4,9 +4,16 @@ Este archivo registra intentos fragiles, fallos reales y decisiones que conviene
 
 ## Sincronía
 
+- Abrir dos carpetas de revisión no prueba la recuperación de una sesión. El video fijado como referencia ocultaba **Diferencia** aunque solo había otro máster. Probar también el estado guardado y excluir de la diferencia las ventanas que atraviesan cortes.
+- Al abrir una compilación nueva desde Finder, macOS puede pedir de nuevo acceso a discos externos. No confundir una lectura pendiente con un archivo perdido ni lanzar lecturas duplicadas.
+
+- Una correlación alta sobre un único transitorio ubicó una palmada en la toma equivocada. Comparar también el contexto y la segunda mejor posición; si hay dudas, conservar el tiempo de origen sin proponer un salto.
+
 - El detector de transitorios no encontró en un máster limitado dos palmadas que sí se oían y se detectaban en las fuentes. No deducir ausencia de palmadas de una detección vacía ni cortar automáticamente ante cualquier golpe.
 
 ## Logic UI scripting
+
+- Escribir mientras Logic importa puede cerrar el selector, activar transporte o cambiar la ruta. Verificar documento, foco, selección y transporte antes de guardar. No marcar una entrega como verificada solo porque existe el archivo.
 
 - Una salida 3-4 deshabilitada produjo un WAV temporal sin señal que Logic retiró al terminar. No dar por válida una exportación por el tamaño del archivo mientras se genera ni sustituir el instrumento por otro sintetizador.
 

@@ -1,5 +1,22 @@
 .app-options { display: flex; align-items: center; gap: 2px; }
 #sessions-button { font-weight: 600; }
+#save-session {
+  min-width: 106px;
+  justify-content: center;
+  background: var(--accent-strong);
+  color: white;
+  font-weight: 600;
+  margin-right: 6px;
+}
+#save-session:hover:not(:disabled) { background: #054ca9; color: white; }
+#save-session:disabled { opacity: .6; cursor: default; }
+.app-options { white-space: nowrap; }
+@media (min-width: 1121px) and (max-width: 1250px) {
+  .global-nav { gap: 8px; }
+  .tabs { gap: 2px; }
+  .tab { padding-inline: 9px; }
+  .app-options > button { padding-inline: 7px; }
+}
 #session-current { display: block; max-width: 210px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #sessions {
   color: var(--ink);
@@ -43,4 +60,9 @@
   #session-current { max-width: 120px; }
   #sessions-button svg, #options-button svg { display: none; }
   .app-options > button { padding-inline: 5px; }
+}
+@media (max-width: 540px) {
+  .global-nav { grid-template-columns: minmax(0, 1fr); }
+  .global-nav .tabs { grid-area: 3 / 1; }
+  .app-options { justify-self: stretch; justify-content: space-between; }
 }

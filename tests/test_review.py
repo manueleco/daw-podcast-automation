@@ -134,3 +134,11 @@ class LogicReadOnlyTest(unittest.TestCase):
         self.assertFalse(result["tracks"])
         with self.assertRaisesRegex(ValueError, "Abre el proyecto"):
             inspect_window(None, dict.get)
+
+    def test_collapsed_stack_is_not_a_complete_track_listing(self):
+        arrow = {"Role": "AXDisclosureTriangle", "Value": 0}
+        header = {"Role": "AXLayoutItem", "Description": "Track 1", "Children": [
+            arrow, {"Role": "AXCheckBox", "Description": "Mute", "Value": 0}]}
+        self.assertTrue(read_headers(header, dict.get)[1])
+        arrow["Value"] = 1
+        self.assertFalse(read_headers(header, dict.get)[1])

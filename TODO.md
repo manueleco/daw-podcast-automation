@@ -2,6 +2,8 @@
 
 ## Prioridad alta
 
+- MIDI: revisar instrumentos antes de exportar, señalar pilas cerradas y comprobar el desfase entre notas y ataques de audio en dos puntos. Probar otras localizaciones de Logic.
+
 - Evaluar transcripción local en español y preescucha de las propuestas de corte antes del render. Medir falsos positivos cuando se habla de producción o se toca música en directo.
 - Validar un de-esser acotado con impulsos y voces de distintos niveles antes de volver a incluirlo en los filtros automáticos.
 
@@ -18,6 +20,9 @@
 - Probar gran cantidad de archivos cortos, medios externos, conexiones interrumpidas y carpeta sin espacio suficiente.
 
 ## Logic
+
+- Antes de automatizar cambios de formato, capturar y restaurar el estado inicial del panel de bounce, verificar al reabrir y probar también los caminos de error y cancelación. Hoy el contraste de picos no abre el panel.
+- Evaluar coincidencias de música sobre voces y señales estéreo en contrafase. No corregir automáticamente eventos sin identificación fiable.
 
 - Validar varios instrumentos exportados, retornos auxiliares y detección de contenido duplicado en pistas de línea. La interfaz actual admite una exportación adicional por episodio.
 

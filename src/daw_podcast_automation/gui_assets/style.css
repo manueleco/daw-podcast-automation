@@ -280,6 +280,14 @@ h3 { font-size: 18px; }
   grid-column: 1 / -1;
 }
 
+.midi-times {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
+}
+#midi-options .helper-copy { margin: 0; }
+#logic-help { overflow-wrap: anywhere; }
+
 .picker-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -696,7 +704,10 @@ details[open] summary, #review-warning { margin-bottom: 16px; }
 #cut-list button[aria-current=true] { background: #fff5d8; }
 #cut-list b { background: #ffdf91; padding: 3px 6px; min-width: 22px; border-radius: 4px; text-align: center; }
 #cut-list strong { text-align: right; }
-#excerpt { margin: 10px 0 0; padding-top: 10px; }
+#source-review, #excerpt { margin: 10px 0 0; padding-top: 10px; }
+#source-events, #source-missing { flex: 1 1 290px; min-width: 0; max-width: 100%; }
+#source-detail:empty { display: none; }
+#source-result, #source-detail { overflow-wrap: anywhere; }
 @media (max-width: 1100px) {
   #listen { grid-template-columns: 1fr auto; gap: 8px; }
   .monitor { grid-column: 1 / -1; justify-content: space-between; }

@@ -2,13 +2,42 @@
 
 ## Sesiones de trabajo
 
-1. En **Sesiones > Trabajo actual** escribe un nombre y añade notas de escucha. **⌘S** abre el formulario. Guarda antes de cambiar de episodio o cerrar la ventana: no hay guardado automático.
+1. Pulsa **Guardar** o **⌘S**. La primera vez pide nombre y notas. En una sesión abierta añade una revisión al historial. Si no se pudo recuperar todo, ofrece guardar una copia. No hay guardado automático.
 2. Busca por nombre o notas y selecciona una sesión. El resumen muestra las revisiones abiertas al guardar. Usa **Guardados anteriores** si hay varias versiones y pulsa **Retomar**. El transporte vuelve al punto guardado en pausa. No se inicia un proceso ni se abre Logic.
 3. **Guardar cambios** añade una versión sin borrar las anteriores. **Guardar copia** crea otro historial. Si otra ventana cambió la misma sesión, vuelve a abrirla o guarda una copia.
 
 Se conservan los campos de trabajo, tomas seleccionadas y excluidas, niveles, límites, referencias al instrumento y revisiones, cola, pestaña y posición de escucha. Antes de volver a renderizar revisa la casilla de cortes manuales y la de entrega. Una sesión no es una copia de seguridad de las grabaciones, una captura del estado interno de Logic ni una forma de reanudar un render interrumpido. Si faltan archivos, restaura las carpetas o vuelve a seleccionarlas.
 
 La biblioteca SQLite se guarda solo en la cuenta local de macOS, en `~/Library/Application Support/Logic Podcast Automation/Sessions`. No contiene los WAV. Los datos pueden incluir rutas y notas privadas. No subirlos al repositorio ni usar un destino particular de pruebas como ruta predeterminada.
+
+## Exportar desde Comparar
+
+Selecciona el máster editado, no la pista V. Usa **Recortar y exportar**. Introduce tiempos del montaje original, no del reproductor de plataformas. Si no hay un video continuo asociado, añade la referencia sin cortes del mismo montaje. Los archivos deben estar disponibles localmente. El proceso usa FFmpeg y los componentes de audio locales, sin servicios de transcripción.
+
+- **Música y pistas**: selecciona una sola toma de 3 segundos a 15 minutos. Escucha el ataque y deja la cola completa. La app no elige ni titula canciones. La mezcla de escucha usa ganancia estática y fundidos, no el limitador del podcast. `Referencia.wav` conserva la mezcla del video. `Pistas` contiene las fuentes a 48 kHz en coma flotante, no instrumentos separados de una mezcla. Una pareja casi idéntica en la revisión (correlación absoluta de al menos 0,999, cobertura desde 90 %) deja la segunda pista en `Alternativas`. Comprueba la elección en el fragmento.
+- Para continuar en Logic, importa `Logic/Composicion.fcpxml` desde **Archivo > Importar > XML de Final Cut Pro** y guarda un proyecto nuevo incluyendo los audios. El XML apunta a rutas locales absolutas de copias estéreo con los niveles de la premezcla. Si mueves la carpeta, vuelve a enlazar las copias. No sumes la referencia ni las alternativas. Si hay una sola fuente, no se puede recuperar por separado lo que ya está mezclado. La app no escribe binarios de Logic ni extrae notas MIDI de un WAV.
+- **Con cortes y palmadas**: verifica el golpe inicial en V. Confirma la segunda marca solo si existe; sin ella se conserva el fin previsto. La app propone las marcas cuando son únicas por mitad. Deja 480 ms antes del golpe y 650 ms después del último, según el espacio disponible. Conserva los cortes manuales y técnicos. Restaurar pausas automáticas evita perder conteos o colas. No sustituye al video continuo para sincronizar con una cámara sin editar.
+- Esta tercera entrega exige estéreo PCM de 24 bits a 48 kHz, -16 LUFS con tolerancia de 0,5 LU y el techo de pico del perfil. Se comparan 100 ms de audio sin cambios en cada marca y se publica un JSON de tiempos y medidas. No corrige una mala elección de golpe ni garantiza sincronía con una imagen no verificada.
+
+CLI: `export-performance --plan plan.json --output CarpetaNueva` acepta `{"start":10,"end":30,"reference":"video.wav","tracks":[{"name":"Piano","path":"piano.wav","offset_seconds":0,"gain_db":0}]}`. Omitir `gain_db` conserva una alternativa. `export-sync --input video.wav --cuts cortes.json --mark 2 --mark 98 --output sincronizado.wav` usa intervalos como `[[0,1.5],[30,35],[99,100]]` en segundos del video continuo, sin trasladar la referencia. El JSON de resultados sale por la consola.
+
+### MIDI editable
+
+El XML transporta audio. **Logic > Modo > Añadir MIDI a una canción** recupera las notas de las regiones MIDI de la sesión larga. No transcribe un WAV ni copia instrumentos, presets, ruteos o plugins. Para el máster offline conserva el audio del instrumento.
+
+1. Guarda la canción de audio como proyecto de Logic con medios consolidados, sin regiones MIDI, con tempo constante y desde el compás 1. Usa la vista Tracks y el LCD Beats & Project. Deja visibles transporte, Mute y Solo. Las pilas cerradas o las regiones ocultas pueden quedar fuera.
+2. Cierra los proyectos abiertos. Usa Logic en inglés, con Accesibilidad para la app. Elige la sesión larga en **Proyecto original**, una salida externa a ambos proyectos y la canción de audio en **Canción de destino**. Necesitas espacio temporal para copiar la sesión completa.
+3. Revisa **Inicio** y **Fin** en segundos (3 a 900 s de duración). Se proponen los valores de `export.json` si está junto al proyecto o un nivel arriba. **Desfase MIDI** se suma a ambos límites: si el montaje empieza 2 s después del inicio de Logic, usa 2. Un desfase fijo no compensa ediciones interiores ni deriva de reloj.
+4. Pulsa **Crear copia con MIDI en mute**. No escribas ni cambies de ventana mientras se manejan los diálogos. Solo en la copia temporal se quita el mute de pistas con regiones MIDI visibles para exportar la selección. La app aplica los cambios de tempo del archivo fuente, recorta las notas al intervalo y cierra las notas y el pedal al final. Pistas con eventos idénticos tras el recorte se incluyen una sola vez.
+5. Se abre la nueva canción con las pistas MIDI silenciadas. Antes de indicar éxito se comprueban las regiones en el primer compás y los estados M/S de las pistas tras guardar y reabrir. Se conservan `Notas.mid` y `midi.json` con tiempos, notas por pista y duplicados. Para escuchar una interpretación, asigna el instrumento deseado y silencia antes su audio de referencia.
+
+**Revisión:** compara ataques al inicio y al final contra el audio. El primer evento de una selección de Logic puede usar el reloj de la región. El mute no certifica la sincronía. Si falta un instrumento, revisa la visibilidad y el mute de regiones en una copia de la sesión larga.
+
+**Si se interrumpe:** revisa Actividad y el diálogo de Logic. Sin `midi.json` la entrega no está confirmada. Puede quedar una carpeta `Consulta` con la copia temporal. Cierra esa copia antes de descartarla. Al repetir se crea una salida distinta, sin sobrescribir la anterior.
+
+Al cambiar de compilación, macOS puede volver a solicitar acceso a un disco extraíble. Que el lector tarde más de 20 segundos no significa que se hayan perdido archivos. Comprueba el aviso del sistema y la conexión del disco, luego usa **Sesiones > Retomar**. La app reutiliza la lectura pendiente en vez de iniciar otra para la misma carpeta. El permiso concedido a Terminal no demuestra que la aplicación abierta desde Finder tenga acceso.
+
+Para verificar la recuperación desde la biblioteca local, ejecuta el binario con `--check-session ID_LOCAL` en una sesión guardada en Comparar con dos másteres. Prueba la sesión y el reproductor en silencio, no los permisos de Finder. No incluyas el identificador real en la documentación.
 
 ## Elegir material
 
@@ -149,9 +178,27 @@ La interfaz activa **Guardar también en bounce-auto** por defecto; en CLI hay q
 
 ## Comparar versiones
 
-Abre hasta dos másteres. **Añadir referencia** fija una tercera revisión continua, sin cortes y con el mismo reloj original. Elige la carpeta de revisión con su informe y máster, no un WAV suelto. Pulsa **V** o la onda de referencia para escucharla. Los tiempos de **Palmadas** llevan a V un segundo antes del golpe cuando hay una referencia fijada. No se puede editar V ni sustituirla como versión principal. **Quitar referencia** solo la retira del reproductor. Guardar la sesión conserva la selección. La gráfica de diferencia compara solo los dos másteres.
+Abre hasta dos másteres. **Añadir referencia** fija una revisión continua sin cortes y con el mismo reloj original. Elige la carpeta de revisión con su informe y máster, no un WAV suelto. Pulsa **V** o la onda de referencia para escucharla. Los tiempos de **Palmadas** llevan a V un segundo antes del golpe cuando hay una referencia fijada. No se puede editar V ni sustituirla como versión principal. **Quitar referencia** solo la retira del reproductor. Guardar la sesión conserva la selección.
+
+Con un máster y la referencia, **Diferencia** muestra video menos máster en LU. Con dos másteres compara el segundo menos el primero, sin incluir V. No se calcula la diferencia en cortes, silencios por debajo de −70 LUFS ni ventanas de tres segundos que cruzan un empalme. Las medidas se toman cada medio segundo en cada WAV y se sitúan en el reloj original.
 
 **Control de clipping**. La app cuenta muestras individuales por canal en los extremos reales de cada formato PCM y comprueba el pico real medido por FFmpeg frente al perfil. El render offline registra `tracks[].source_pcm`, `qc.preview_pcm`, `qc.master_pcm` y, si corresponde, `video.master_pcm`. Si una toma ya llega al máximo se avisa; si la mezcla previa lo alcanza o el máster incumple la verificación se detiene la entrega. El recorte manual también verifica el WAV resultante. En Comparar se relee el archivo, incluso si es una versión anterior.
+
+**Picos en las tomas**. Despliega este apartado debajo del reproductor. En renders nuevos se revisa el PCM de cada entrada, sin depender de Logic ni de una transcripción. Elige un punto para escuchar desde dos segundos antes. El pico local en dBFS es el máximo de muestra en una ventana de un segundo del máster, no el pico real del episodio. La duración indica el tramo más largo de muestras consecutivas al límite en el canal de origen. En coma flotante se pueden superar 0 dBFS sin que se haya truncado la señal.
+
+- Los eventos agrupan muestras del mismo canal separadas por un máximo de 50 ms. Se aplica el inicio de la toma, su recorte y la lista de cortes antes de agrupar. El render guarda `qc.source_peaks` y `video.source_peaks` en los tiempos de cada WAV. Se conservan hasta 4096 tramos por archivo; si se supera ese límite se avisa y el contador total sigue siendo exacto.
+- Para un bounce estéreo que no incluye las pistas aisladas en su revisión, abre una versión continua y las ediciones del mismo montaje. En **Comparar > Picos en las tomas > Contrastar con Logic** selecciona el proyecto. No se abre Logic ni se escribe en el paquete. Se buscan coincidencias con la referencia mediante correlación normalizada a 2 kHz en fragmentos de hasta dos segundos. Se descartan repeticiones ambiguas y golpes sin contexto suficiente. El punto estimado se traslada a cada edición según sus cortes. No identifica la toma activa de un comp ni demuestra que una pista esté abierta.
+- **Sin ubicar** muestra los tiempos en los archivos originales, no en el máster. No uses esos tiempos como cortes. La referencia admite hasta tres horas; la búsqueda intenta hasta 64 eventos por ejecución. Los resultados se guardan en la biblioteca local, en `Sessions/PeakReviews`. Un cambio en tamaño o fecha del informe o WAV invalida su resultado. Si cambias de proyecto, tomas, referencia o edición, vuelve a contrastar.
+- Escucha primero la toma, luego la mezcla y ambas entregas. Un pico breve de origen no justifica atenuar el máster ni reconstruir automáticamente una voz. Si hay un defecto audible, prueba un retoque localizado sobre una copia y vuelve a medir y comparar. Mantén el video en el reloj original.
+
+Para automatizar el contraste desde un script, sin interfaz ni servicios externos:
+
+```sh
+daw-podcast-automation audit-sources --source "/ruta/Copia.logicx" \
+  --review "/ruta/Plataformas" --review "/ruta/Referencia"
+```
+
+Devuelve JSON en el orden indicado. Cada carpeta debe contener un `render_report.json` de la revisión. El diagnóstico se recupera al volver a abrir las versiones en la app.
 
 **Antes del limitador**. `qc.pre_limiter_peaks` lista los máximos por bloque de un segundo que llegan al umbral del primer limitador. El reproductor descarta los puntos en cortes, ordena los demás por amplitud y salta dos segundos antes del punto elegido. `qc.max_retained_block_peak` muestra el mayor máximo conservado incluso si no alcanza el umbral. Si un bloque cruza un corte y su máximo cae dentro, no se recalcula el parcial restante. `video.max_block_peak` incluye todo el montaje, también las palmadas. Un valor positivo antes del limitador no implica clipping en el archivo entregado. Un resultado sin muestras al máximo no descarta distorsión en la captura, compresión audible ni señales duplicadas en dos canales.
 
@@ -206,6 +253,7 @@ Para producir, usa `audio-folder-project` seguido de `audio-folder-render` o `au
 
 ```bash
 .venv/bin/python -m unittest discover -s tests -v
+node --test tests/review_ui.test.cjs
 .venv/bin/python scripts/compare_timing.py "/ruta/referencia.wav" "/ruta/master.wav"
 ```
 

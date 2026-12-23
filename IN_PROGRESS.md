@@ -2,7 +2,7 @@
 
 ## Validación de entrega
 
-- Contrastar tres voces, tomas compuestas y varios instrumentos virtuales con el bounce nativo. Una pista sin mute puede estar a menos infinito o tener regiones silenciadas.
+- Se contrastaron picos de origen con una mezcla nativa de tres voces, tomas compuestas e instrumentos virtuales. Falta validar los casos ambiguos de música superpuesta y comping. No asumir que una pista sin mute tiene señal.
 - Comprobar las pausas de interpretación y las reanudaciones técnicas contra el video y una escucha completa antes de publicar.
 
 - Probar en una copia M y S encendidos por separado, pistas ocultas, muteos por región y cambio de alternativa. Distinguir audio de instrumentos MIDI antes de comparar con un bounce nativo.

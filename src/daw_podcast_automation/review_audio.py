@@ -24,7 +24,10 @@ def master_file(report: Path) -> Path:
         raise ValueError("Selecciona una revisión con máster.")
     path = report.parent / "master.wav"
     if not path.exists():
-        path = Path(json.loads(report.read_text(encoding="utf-8"))["master_path"])
+        stored = json.loads(report.read_text(encoding="utf-8")).get("master_path")
+        if not isinstance(stored, str):
+            raise ValueError("Esta revisión no tiene un máster WAV disponible.")
+        path = Path(stored)
     if not path.is_absolute() or path.suffix.lower() != ".wav" or not path.is_file():
         raise ValueError("No se encontró el máster WAV. Revisa la carpeta de la mezcla.")
     return path

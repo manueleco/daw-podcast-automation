@@ -10,9 +10,25 @@ function limited(promise, seconds, message) {
   return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
 }
 
-function readReview(path, latest = false) {
-  return limited(window.pywebview.api.read_review(path, latest), 20,
-    "No se pudo leer la revisión a tiempo. Elige la carpeta de nuevo y comprueba el acceso a Archivos y carpetas.");
+const pendingReviews = new Map();
+
+async function readReview(path, latest = false) {
+  const key = JSON.stringify([path, latest]);
+  // El diálogo de macOS puede seguir abierto después del límite de la interfaz.
+  if (!pendingReviews.has(key)) {
+    pendingReviews.set(key, window.pywebview.api.read_review(path, latest)
+      .finally(() => pendingReviews.delete(key)));
+  }
+  try {
+    const data = await limited(pendingReviews.get(key), 20,
+      "La lectura sigue pendiente. Comprueba el disco y si macOS pide acceso a la carpeta o al volumen extraíble. Después vuelve a intentarlo.");
+    return structuredClone(data);
+  } catch (error) {
+    if (/PermissionError|Operation not permitted|Permission denied|Errno (1|13)\]/i.test(String(error))) {
+      throw new Error("Acceso denegado. Revisa Opciones > Permisos y el acceso al volumen en Archivos y carpetas.");
+    }
+    throw error;
+  }
 }
 
 function toMaster(data, original) {
@@ -373,8 +389,66 @@ function showChanges() {
   }));
 }
 
+function showSourcePeaks(data) {
+  const audit = data.audit;
+  const events = [...(data.qc.source_peaks || []), ...(audit?.events || [])].sort((a,b) => a.seconds-b.seconds);
+  const list = byId("source-events");
+  const detail = byId("source-detail");
+  const status = byId("source-result");
+  const missing = byId("source-missing");
+  missing.hidden = !audit?.unresolved?.length;
+  missing.replaceChildren(new Option("Sin ubicar en la mezcla", ""),
+    ...(audit?.unresolved || []).map(p => new Option(markerText(p.source_seconds, p.track, "tiempo en la toma"), "")));
+  detail.textContent = "";
+  byId("source-title").textContent = "Picos en las tomas" + (events.length ? " (" + events.length + ")" : "");
+  list.hidden = !events.length;
+  list.replaceChildren(new Option("Ir a un pico de " + data.letter + "…", ""),
+    ...events.map((p, i) => new Option(markerText(p.seconds, p.track, "canal " + p.channel), i)));
+  list.onchange = () => {
+    if (!list.value) return;
+    const p = events[Number(list.value)];
+    const longest = (1000 * p.longest_run / p.rate).toFixed(3);
+    const local = p.master_peak_dbfs == null ? "silencio" : p.master_peak_dbfs.toFixed(2) + " dBFS";
+    detail.textContent = p.samples + (p.samples === 1 ? " muestra" : " muestras") +
+      " al límite en origen. Máximo consecutivo: " + longest + " ms. Pico del máster en 1 s: " + local +
+      (p.correlation == null ? "." : ". Coincidencia estimada por audio.");
+    cue(toOriginal(data, Math.max(0, p.seconds - 2)));
+  };
+  if (byId("check-sources").disabled) return;
+  status.textContent = audit ? "Proyecto de Logic: " + audit.files + " archivos, " + audit.events.length +
+    " coincidencias en " + data.letter + ". En cortes: " + (audit.removed || 0) +
+    ". Sin ubicar: " + audit.unmatched + ". Sin leer: " + audit.unreadable +
+    (audit.partial ? ". Análisis parcial por exceso de picos." : ".") :
+    "Para comprobar un bounce estéreo, añade la referencia sin cortes y elige su proyecto de Logic. No se modificará el audio.";
+}
+
+async function checkSources() {
+  const button = byId("check-sources");
+  const items = [...versions.values()];
+  if (!items.some(item => !item.cuts.length)) {
+    byId("source-result").textContent = "Añade una referencia sin cortes y vuelve a intentarlo.";
+    return;
+  }
+  button.disabled = true;
+  let error;
+  try {
+    const project = await window.pywebview.api.pick_logic_project();
+    if (!project) return;
+    byId("source-result").textContent = "Buscando coincidencias en la referencia continua…";
+    const results = await window.pywebview.api.audit_sources(project, items.map(item => item.report));
+    items.forEach((item, i) => { item.audit = results[i]; });
+  } catch (e) {
+    error = e;
+  } finally {
+    button.disabled = false;
+    if (review) showSourcePeaks(review);
+    if (error && items.includes(review)) byId("source-result").textContent = error.message || String(error);
+  }
+}
+
 function selectVersion(data, position = null) {
   review = data;
+  showSourcePeaks(data);
   byId("replace-version").hidden = !!data.reference || versions.size - Number(!!referenceLane()) < 2;
   byId("edit-toggle").hidden = !!data.reference;
   if (data.reference) {
@@ -435,6 +509,7 @@ async function sample(key) {
 }
 
 function bindCompare() {
+  byId("check-sources").onclick = checkSources;
   byId("pick-reference").onclick = async () => {
     if (referenceLane()) {
       const keep = [...versions.values()].filter(v => !v.reference);

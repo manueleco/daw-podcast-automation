@@ -52,6 +52,60 @@ document.addEventListener("DOMContentLoaded", () => {
   else window.addEventListener("pywebviewready", hydrateInitialState, { once: true });
 });
 
+function logicMode() {
+  const midi = els.modeSelect.value === "midi";
+  byId("midi-options").hidden = !midi;
+  for (const id of ["open-in-logic", "logic-delivery"]) byId(id).closest("label").hidden = midi;
+  els.runSession.textContent = midi ? "Crear copia con MIDI en mute" : "Ejecutar en Logic";
+  byId("logic-help").textContent = midi
+    ? "Se copiarán los dos proyectos. Solo la canción nueva recibirá las notas."
+    : "Siempre se crea una copia con el nombre original + improved. El proyecto original queda intacto.";
+}
+
+async function loadMidiTimes() {
+  const song = byId("midi-song").value.trim();
+  const hint = byId("midi-range");
+  byId("midi-start").value = byId("midi-end").value = "";
+  byId("midi-offset").value = "0";
+  hint.textContent = "Usa los tiempos de la sesión larga. El desfase se suma a ambos límites.";
+  if (!song) return;
+  try {
+    const data = await window.pywebview.api.midi_interval(song);
+    if (byId("midi-song").value.trim() !== song || data.start == null) return;
+    byId("midi-start").value = data.start;
+    byId("midi-end").value = data.end;
+    hint.textContent = "Intervalo de export.json. Confirma los tiempos. El desfase se suma a ambos límites.";
+  } catch (error) {
+    hint.textContent = "Introduce los tiempos manualmente. " + (error.message || String(error));
+  }
+}
+
+async function runMidi() {
+  const help = byId("logic-help");
+  const times = ["start", "end", "offset"].map(key => byId("midi-" + key).valueAsNumber);
+  const source = els.projectPath.value.trim(), song = byId("midi-song").value.trim();
+  if (!source || !song || !times.every(Number.isFinite) || times[1] - times[0] < 3 || times[1] - times[0] > 900) {
+    help.textContent = "Elige ambos proyectos, un tramo de 3 a 900 segundos y un desfase.";
+    return;
+  }
+  setProcessRunning(true);
+  beginTransport("Preparando MIDI en Logic", false);
+  try {
+    const api = window.pywebview.api;
+    const result = await api.create_midi_song(source, song, els.outputPath.value || state.defaultOutputPath, ...times);
+    const summary = result.count + " pistas MIDI en mute, " + result.notes + " notas. Proyecto reabierto y verificado.";
+    help.textContent = summary + " " + result.project;
+    addLogLine(help.textContent, "result");
+    endTransport(summary);
+  } catch (error) {
+    help.textContent = error.message || String(error);
+    addLogLine(help.textContent, "error");
+    endTransport("No se pudo verificar el proyecto MIDI");
+  } finally {
+    setProcessRunning(false);
+  }
+}
+
 function bindEvents() {
   const options = byId("options-button");
   const menu = byId("app-menu");
@@ -61,6 +115,7 @@ function bindEvents() {
   };
   options.onclick = () => setMenu(menu.hidden);
   byId("sessions-button").addEventListener("click", () => setMenu(false));
+  byId("save-session").addEventListener("click", () => setMenu(false));
   options.onkeydown = event => {
     if (event.key === "ArrowDown") {
       event.preventDefault();
@@ -123,7 +178,17 @@ function bindEvents() {
     }
   });
 
+  els.modeSelect.onchange = logicMode;
+  byId("midi-song").onchange = loadMidiTimes;
+  byId("pick-midi-song").onclick = async () => {
+    const selected = await window.pywebview.api.pick_logic_project();
+    if (selected) {
+      byId("midi-song").value = selected;
+      await loadMidiTimes();
+    }
+  };
   els.runSession.addEventListener("click", async () => {
+    if (els.modeSelect.value === "midi") return runMidi();
     try {
       addLogLine("Lanzando Logic flow...", "stage");
       activateTab("activity");
@@ -237,7 +302,7 @@ async function hydrateInitialState() {
 
 function setProcessRunning(isRunning) {
   state.processRunning = isRunning;
-  const controls = document.querySelectorAll(".tab-panel:not(#panel-activity) :is(input, button, select), #request-permissions, #sessions-button");
+  const controls = document.querySelectorAll(".tab-panel:not(#panel-activity) :is(input, button, select), #request-permissions, #sessions-button, #save-session");
   for (const element of controls) {
     element.disabled = isRunning;
   }

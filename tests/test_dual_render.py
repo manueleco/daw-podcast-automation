@@ -177,6 +177,22 @@ class DualRenderTests(unittest.TestCase):
         self.assertEqual(marks["start"], 1)
         self.assertIsNone(marks["cut_start"])
 
+    def test_source_peaks_follow_delivery_and_manual_edits(self):
+        x, rate = sf.read(self.wav)
+        x[rate:rate+3] = 1
+        x[7*rate:7*rate+2] = -1
+        sf.write(self.wav, x, rate)
+        folder = build_audio_folder_project(self.source, output_root=self.root/"out").project_folder
+        result = render_audio_folder_master(folder, process=False, video=True, cuts=[[0, 2]])
+        report = json.loads(result.render_report_path.read_text())
+        self.assertEqual([e["seconds"] for e in report["video"]["source_peaks"]], [1, 7])
+        retained, = report["qc"]["source_peaks"]
+        self.assertEqual(retained["seconds"], 5)
+        self.assertEqual(retained["longest_run"], 2)
+        self.assertLess(retained["master_peak_dbfs"], 0)
+        edited = cut_master(result.render_report_path, 6, 8, False)
+        self.assertFalse(json.loads((edited/"render_report.json").read_text())["qc"]["source_peaks"])
+
     def test_full_scale_is_checked_per_sample_and_channel(self):
         samples = np.zeros((140000, 2))
         samples[131073, 1] = 1

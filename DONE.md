@@ -2,6 +2,14 @@
 
 ## Producción offline
 
+- Logic: transferencia de regiones MIDI a otra copia de la canción, con desfase, pedal, deduplicación, pistas en mute y comprobación después de guardar y reabrir.
+
+- Guardar desde la barra y el teclado, con historial local y protección de sesiones parciales.
+- Exportación en Comparar de una interpretación y sus pistas a 48 kHz con XML para Logic. Tercera entrega opcional con cortes interiores y marcas de sincronía verificadas.
+
+- Diagnóstico por canal de muestras al límite. Los puntos se recalculan al cortar, se miden en el WAV y se pueden escuchar desde Comparar.
+- Contraste local de tomas de Logic contra una referencia continua con `audit-sources` o desde la app. Sin cambios en las grabaciones ni en las preferencias de exportación.
+
 - Transporte con salto y reproducción en una sola orden. Espacio funciona también sobre la regla y el desplazamiento horizontal.
 - Publicación de WAV en discos sin enlaces duros, sin sobrescribir archivos. Se mantiene una copia independiente para el video continuo.
 - Pausas largas con contexto previo y detección opcional de avisos y regresos con transcripción local y silencio común. Sin transcripción no se recortan frases.

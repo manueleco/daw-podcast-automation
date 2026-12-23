@@ -19,7 +19,7 @@ from .profiles import get_profile
 from .riding import apply_riding
 from .video import continuous_mix, video_plan
 from .sync_marks import automatic_limits
-from .clipping import scan_pcm, verify_master
+from .clipping import locate_peaks, scan_pcm, verify_master
 
 
 @dataclass(frozen=True)
@@ -142,7 +142,7 @@ def _instrument(path, start, gain, duration):
                  absolute_path=str(path), trim_start_seconds=start, trim_end_seconds=start + length,
                  position_source="manual")
     item = dict(id="logic-instrument", name=path.stem, path=str(path), role="instrument",
-                offset_seconds=0.0, duration_seconds=length, trim_start_seconds=start,
+                offset_seconds=0.0, duration_seconds=length, trim_start_seconds=start, trim_end_seconds=start + length,
                 render_gain_db=gain, common_gain_db=0, filters=[], speech_segments=[], ride=[])
     return track, item
 
@@ -254,17 +254,20 @@ def render_audio_folder_master(
         print("[stage:verify] Comprobando clipping en tomas y mezcla", flush=True)
         for track, item in zip(tracks, plan):
             try:
-                item["source_pcm"] = scan_pcm(Path(track["absolute_path"]))
+                item["source_pcm"] = scan_pcm(Path(track["absolute_path"]), locate=True)
             except RuntimeError as exc:
                 warnings.append(f"{item['name']}: no se pudo comprobar el PCM nativo ({exc}).")
                 continue
-            if item["source_pcm"]["full_scale_samples"]:
-                warnings.append(f"{item['name']}: la toma alcanza el máximo digital. Revisa la grabación original.")
+            if item["source_pcm"]["truncated"]:
+                warnings.append(f"{item['name']}: demasiados picos. La lista de posiciones es parcial.")
         metrics["preview_pcm"] = scan_pcm(work / preview.name)
         if metrics["preview_pcm"]["full_scale_samples"]:
             raise ValueError("La mezcla previa alcanza el máximo digital. Baja los niveles antes de masterizar.")
         measurement, final = _master(work / preview.name, work / "master.wav", profile)
         metrics["master_pcm"] = verify_master(work / "master.wav", final.true_peak_dbtp, profile.true_peak_dbtp)
+        metrics["source_peaks"] = locate_peaks(tracks, plan, edits, work / "master.wav")
+        if metrics["source_peaks"]:
+            warnings.append("Hay picos en las tomas. Escúchalos en Comparar antes de corregir.")
         stream = probe_audio_stream(work / "master.wav")
         if (abs(stream.duration_seconds - duration) > 0.05 or stream.sample_rate_hz != profile.sample_rate_hz
                 or stream.channels != (1 if profile.channel_mode == "mono" else 2)):
@@ -319,6 +322,8 @@ def render_audio_folder_master(
                 video_final = final
                 shutil.copyfile(work / "master.wav", work / "video.wav")
             report["video"] = {"duration_seconds": video_duration, "montage_start_seconds": start,
+                               "source_peaks": locate_peaks(restored[0] if restored else tracks, plan, [],
+                                                            work / "video.wav"),
                                "bus_trim_db": video_metrics["bus_trim_db"], "max_block_peak": continuous_peak,
                                "bus_trim_mode": video_metrics["bus_trim_mode"],
                                "untrimmed_peak_dbfs": video_metrics["untrimmed_peak_dbfs"],
@@ -326,6 +331,9 @@ def render_audio_folder_master(
                                "master_pcm": verify_master(work / "video.wav", video_final.true_peak_dbtp,
                                                            profile.true_peak_dbtp),
                                "cuts": [], "final_measurement": asdict(replace(video_final, input_path=video_path))}
+            if report["video"]["source_peaks"] and not metrics["source_peaks"]:
+                warnings.append("Hay picos en tomas que solo se conservan en el video.")
+                report["qc"]["status"] = status = "review"
         (work / report_path.name).write_text(json.dumps(report, indent=2, allow_nan=False, default=str), encoding="utf-8")
         _validate_sources(folder, project)
         if destination != folder:

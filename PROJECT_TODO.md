@@ -6,7 +6,9 @@ Este archivo queda como tablero rapido del proyecto. El detalle operativo vive e
 
 - Producto: `Logic Podcast Automation`
 - Versión de prueba local lista para revisión: [guía offline](docs/offline.md).
-- Validado: 39 pruebas automatizadas, sesiones, historial, cancelación, edición, referencia continua, correlación, margen automático y control de clipping. Doble entrega verificada contra los WAV locales y palmadas cotejadas con las tomas, no con imagen. Lectura M/S contrastada en una copia con ambos controles apagados; falta probar los estados activos.
+- Validado: guardado y comparación en la app compilada, exportación de pistas y XML, control de entregas de video, plataformas y edición con palmadas. Sin contraste con imagen.
+- MIDI: exportación en copia temporal, recorte, detección de duplicados e importación en mute comprobada al reabrir la canción. [Guía de uso](docs/offline.md#midi-editable).
+- Pendiente: previsualizar la selección de instrumentos y contrastar el reloj de cada exportación con ataques de audio.
 - Antes de producción en serie: comparar el montaje con un WAV de referencia, escuchar los cambios de voz y validar otro episodio con más canales.
 - Rama de trabajo recomendada: `dev`
 - Rama estable: `main`

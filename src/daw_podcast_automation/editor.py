@@ -13,7 +13,7 @@ from .audio import measure_loudness
 from .audio_folder_render import load_project
 from .edits import edit_wave, plan_cuts, project_time, review_markers
 from .profiles import get_profile
-from .clipping import verify_master
+from .clipping import locate_peaks, verify_master
 from .review_audio import master_file
 
 
@@ -89,6 +89,11 @@ def cut_master(path: Path, start: float, end: float, keep: bool) -> Path:
             raise ValueError("No se pudo medir la selección. Comprueba que no sea silencio.")
         warnings = ["Recorte sin renormalizar. Escucha las uniones antes de publicar."]
         master_pcm = verify_master(work / "master.wav", measured.true_peak_dbtp, profile.true_peak_dbtp)
+        tracks = report.get("tracks", project["tracks"])
+        inputs = [*project["tracks"], *tracks[len(project["tracks"]):]]
+        peaks = locate_peaks(inputs, tracks, cuts, work / "master.wav")
+        if peaks:
+            warnings.append("Hay picos en las tomas. Escúchalos en Comparar antes de corregir.")
         if abs(measured.integrated_lufs - profile.integrated_lufs) > .5:
             warnings.append("Fuera del perfil de entrega. Revisa los LUFS y el pico real.")
         result = {
@@ -96,10 +101,10 @@ def cut_master(path: Path, start: float, end: float, keep: bool) -> Path:
             "version": "R" if report.get("version") != "R" else "E",
             "edit_source": str(path), "selection": {"start": start, "end": end, "keep": keep},
             "project_folder": str(root), "master_path": str(out / "master.wav"), "before_path": str(out / "before.wav"),
-            "profile": asdict(profile), "tracks": report.get("tracks", project["tracks"]),
+            "profile": asdict(profile), "tracks": tracks,
             "intensity": report.get("intensity", ""),
             "final_measurement": asdict(replace(measured, input_path=out / "master.wav")),
-            "qc": {"cuts": cuts, "source_duration_seconds": duration, "expected_seconds": expected,
+            "qc": {"cuts": cuts, "source_peaks": peaks, "source_duration_seconds": duration, "expected_seconds": expected,
                    "master_pcm": master_pcm, "pre_limiter_peaks": qc.get("pre_limiter_peaks", []),
                    "bus_trim_db": qc.get("bus_trim_db", 0),
                    "bus_trim_mode": qc.get("bus_trim_mode", "manual"),

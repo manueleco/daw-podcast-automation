@@ -38,6 +38,8 @@ def read_headers(window, get, *, limit=1800, seconds=8):
             continue
         description = str(get(node, "Description") or "").strip()
         title = str(get(node, "Title") or "").strip()
+        if role == "AXDisclosureTriangle" and row is not None and not _state(get(node, "Value")):
+            partial = True
         if role in {"AXCheckBox", "AXButton", "AXSwitch", "AXRadioButton"}:
             if row is not None:
                 key = BUTTONS.get(description.casefold()) or BUTTONS.get(title.casefold())

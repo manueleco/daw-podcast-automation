@@ -16,6 +16,8 @@ La revisión y los informes se guardan en `~/Desktop/LPA`. El render offline ent
 
 La app muestra la etapa, el avance de mezcla y el tiempo transcurrido. Puedes cancelar el proceso offline. Para comparar dos entregas del mismo montaje usa **Comparar > Abrir revisiones**. En **Opciones** encontrarás permisos, salida, registros y estado. El botón **Leer pistas de Logic** es experimental y no excluye archivos.
 
+Para recuperar las notas de una interpretación, usa **Logic > Modo > Añadir MIDI a una canción**. Selecciona la sesión larga y el proyecto de audio del fragmento. Se crea una copia con pistas MIDI editables en mute. Requiere Logic en inglés y Accesibilidad. [Preparación, tiempos y comprobaciones](docs/offline.md#midi-editable).
+
 Usa **Añadir referencia** para fijar una revisión continua del mismo montaje como pista **V**. Pulsa una palmada para escucharla con un segundo de contexto. **Diferencia** sigue comparando las dos versiones principales. El indicador de clipping corresponde al máster seleccionado. **Antes del limitador** muestra los instantes de mayor nivel en la suma, no necesariamente distorsión en el WAV.
 
 La app mide la suma antes del primer limitador y calcula una atenuación fija por episodio. Si dos canales se refuerzan o tienen polaridad opuesta de forma sostenida, **Comparar** muestra un aviso sin cambiar los faders. Para usar un ajuste manual, indica `bus_trim_db` entre -24 y 0 en `audio-folder-config.json`. Para volver al automático, usa `"auto"`. Con doble entrega, solo plataformas aplica los recortes. El WAV de video conserva el montaje continuo, incluidas las palmadas y los tramos intermedios.

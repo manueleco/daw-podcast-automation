@@ -65,6 +65,21 @@ def build_parser() -> argparse.ArgumentParser:
     inspect.add_argument("--config", type=Path)
     inspect.add_argument("--sync-marks", action="store_true", help="Busca posibles palmadas sin recortar.")
 
+    audit = subparsers.add_parser("audit-sources", help="Contrasta los picos de Logic con las revisiones en JSON.")
+    audit.add_argument("--source", type=Path, required=True, help="Paquete .logicx o carpeta del proyecto.")
+    audit.add_argument("--review", type=Path, required=True, action="append",
+                       help="Carpeta con render_report.json. Incluye una revisión sin cortes.")
+
+    performance = subparsers.add_parser("export-performance", help="Exporta una interpretación y sus pistas para Logic.")
+    performance.add_argument("--plan", type=Path, required=True, help="Tramo, referencia y pistas en JSON.")
+    performance.add_argument("--output", type=Path, required=True, help="Carpeta nueva, fuera de Logic.")
+
+    sync = subparsers.add_parser("export-sync", help="Aplica cortes sin perder las marcas de sincronía.")
+    sync.add_argument("--input", type=Path, required=True, help="WAV continuo de video.")
+    sync.add_argument("--cuts", type=Path, required=True, help="JSON de intervalos a quitar, en tiempo de video.")
+    sync.add_argument("--mark", type=float, action="append", required=True, help="Tiempo de una palmada en segundos.")
+    sync.add_argument("--output", type=Path, required=True)
+
     profile = subparsers.add_parser("profile", help="Muestra un perfil disponible.")
     profile.add_argument("--name", required=True, help="Nombre del perfil.")
 
@@ -882,6 +897,23 @@ def main() -> int:
                                  for t in layout["tracks"]]}
             if args.sync_marks:
                 result["sync_candidates"] = sync_marks(layout["tracks"])
+            print(json.dumps(result, allow_nan=False))
+            return 0
+        if args.command == "export-sync":
+            from .sync_export import export_sync
+            cuts = json.loads(args.cuts.read_text(encoding="utf-8"))
+            print(json.dumps(export_sync(args.input, args.output, cuts, args.mark), allow_nan=False))
+            return 0
+        if args.command == "export-performance":
+            from .performance import export_performance
+            result = export_performance(args.plan, args.output)
+            print(json.dumps(result, allow_nan=False))
+            return 0
+        if args.command == "audit-sources":
+            from .sessions import SessionLibrary
+            from .source_review import audit_reviews
+            reports = [path.expanduser().resolve() / "render_report.json" for path in args.review]
+            result = audit_reviews(args.source.expanduser().resolve(), reports, SessionLibrary().directory / "PeakReviews")
             print(json.dumps(result, allow_nan=False))
             return 0
         if args.command == "scan":

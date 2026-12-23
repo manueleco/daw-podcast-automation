@@ -222,9 +222,11 @@ def render_mix(folder: Path, tracks: list[dict], plan: list[dict], profile, dura
                 row[sl] = output
                 if stem:
                     stem.write(row)
-            detector.finish(pos)
             if not np.isfinite(mixed).all():
                 raise ValueError("La mezcla contiene muestras no válidas.")
+            # A quiet raw take may contain a count-in revealed by gain or riding.
+            detector.observe(mixed, 0)
+            detector.finish(pos)
             check.observe(block, active)
             peak = float(np.abs(mixed).max())
             if peak > 0:

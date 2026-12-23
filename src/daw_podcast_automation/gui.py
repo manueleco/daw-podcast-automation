@@ -9,7 +9,7 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 try:
     import webview  # type: ignore
@@ -76,6 +76,11 @@ class AppBridge:
         from .logic_tracks import live_tracks
         return live_tracks(source)
 
+    def audit_sources(self, project: str, reports: list[str]) -> list[dict]:
+        from .source_review import audit_reviews
+        return audit_reviews(Path(project).expanduser().resolve(), [Path(p).resolve() for p in reports],
+                             self._sessions.directory / "PeakReviews")
+
     def find_sync_marks(self, source: str, config: str, ids: list[str]) -> dict:
         from .sync_marks import sync_marks
         layout = inspect_folder(Path(source), Path(config) if config else None)
@@ -111,7 +116,9 @@ class AppBridge:
                   "original": data["timeline"]["duration_seconds"], "timeline": timeline_id(data),
                   "tracks": len(data["tracks"]), "profile": data["profile"]["name"], "report": ""}
         if reports:
+            from .source_review import read_audit
             path = max(reports, key=lambda p: p.stat().st_mtime_ns)
+            result["audit"] = read_audit(path, self._sessions.directory / "PeakReviews")
             report = json.loads(path.read_text(encoding="utf-8"))
             qc = report["qc"]
             result.update(report=str(path), profile=report["profile"]["name"], qc=qc,
@@ -145,6 +152,18 @@ class AppBridge:
 
     def review_levels(self, report: str) -> dict:
         return review_levels(Path(report).resolve())
+
+    def export_selection(self, report: str, reference: str, destination: str, mode: str,
+                         start: float, end: float | None, keep_silence: bool) -> dict:
+        from .review_export import export_selection
+
+        with self.lock:
+            if self.process is not None or not destination:
+                raise ValueError("Espera al proceso actual y elige una carpeta de salida.")
+            result = export_selection(Path(report).resolve(), Path(reference).resolve() if reference else None,
+                                      Path(destination).resolve(), mode, start, end, keep_silence)
+        append_general_log(f"[review] Exportación local: {mode}. {result['summary']}")
+        return result
 
     def audition(self, report: str, seconds: float) -> dict:
         path = Path(report).resolve()
@@ -208,7 +227,7 @@ class AppBridge:
             "error_log_path": str(ERROR_LOG_PATH),
             "plugin_setup_ready": False,
             "review_folders": sys.argv[2:] if sys.argv[1:2] in (["--review"], ["--check-review"]) else [],
-            "session_id": sys.argv[2] if sys.argv[1:2] == ["--session"] and len(sys.argv) == 3 else "",
+            "session_id": sys.argv[2] if len(sys.argv) == 3 and sys.argv[1] in ("--session", "--check-session") else "",
         }
 
     def pick_logic_project(self) -> str | None:
@@ -230,6 +249,30 @@ class AppBridge:
         if result:
             return str(result[0])
         return None
+
+    def midi_interval(self, song: str) -> dict:
+        from .logic_midi import song_interval
+        return song_interval(Path(song).expanduser().resolve())
+
+    def create_midi_song(self, source: str, song: str, output: str, start: float,
+                         end: float, offset: float) -> dict:
+        from .logic_midi import create_midi_song
+
+        def progress(message):
+            line = "[stage:midi] " + message
+            append_general_log(line)
+            self._emit_event("onProcessLine", {"line": line, "process_kind": "midi"})
+
+        if not all(s.strip() for s in (source, song, output)):
+            raise ValueError("Elige la sesión, la canción y la carpeta de salida.")
+        with self.lock:
+            if self.process is not None:
+                raise ValueError("Espera a que termine el proceso actual.")
+            try:
+                return create_midi_song(Path(source), Path(song), Path(output), start, end, offset, progress)
+            except Exception as exc:
+                append_error_log(f"[midi] {type(exc).__name__}: {exc}")
+                raise
 
     def pick_output_folder(self) -> str | None:
         self._require_window()
@@ -701,7 +744,7 @@ def _render_flags(command, payload):
 
 def main() -> int:
     append_general_log("[gui] Abriendo Logic Podcast Automation.")
-    checking = sys.argv[1:2] == ["--check-review"]
+    checking = sys.argv[1:2] in (["--check-review"], ["--check-session"], ["--check-save"])
     bridge = AppBridge()
     window = webview.create_window(
         "Logic Podcast Automation",
@@ -720,9 +763,14 @@ def main() -> int:
 
     window.events.closed += stop_player
     if checking:
-        from .review_check import check_window
+        from .review_check import check_save, check_window
         success = threading.Event()
-        webview.start(check_window, (window, success))
+        if sys.argv[1] == "--check-save":
+            with TemporaryDirectory() as tmp:
+                bridge._sessions = SessionLibrary(Path(tmp))
+                webview.start(check_save, (window, bridge, success))
+        else:
+            webview.start(check_window, (window, success))
         return 0 if success.is_set() else 1
     webview.start(debug=False)
     return 0

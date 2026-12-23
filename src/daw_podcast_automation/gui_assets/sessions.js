@@ -5,6 +5,7 @@ const sessionFields = [
   "review-project-path", "profile-select", "process-voice", "intensity", "export-stems", "shorten",
   "video-master", "auto-claps", "project-bounce", "instrument-start", "instrument-gain", "sync-start", "sync-end",
   "sync-apply", "confirm-placement", "project-path", "output-path", "mode-select", "logic-delivery",
+  "midi-song", "midi-start", "midi-end", "midi-offset",
   "open-in-logic", "track-path", "track-report", "window-seconds", "delta-db", "silence-top-db"
 ];
 
@@ -86,6 +87,7 @@ async function restoreWorkspace(item) {
     else if (field.tagName === "SELECT") field.selectedIndex = 0;
     else field.value = field.defaultValue;
   }
+  logicMode();
   if (w.arrangement) displayArrangement(w.arrangement);
   setSessionCuts(w.cuts || []);
   byId("use-cuts").checked = sessionCuts.length && w.useCuts !== false;
@@ -112,16 +114,26 @@ async function restoreWorkspace(item) {
     if (!w.comparison.length) await loadReview(true);
   }
   activateTab(w.tab === "compare" && !first ? "audio-folder" : w.tab);
-  if (compatible.length !== reports.length) feedback("Falta una revisión. Se recuperaron los ajustes. Comprueba las carpetas o vuelve a elegir los archivos.");
-  setCurrentSession(item);
+  if (compatible.length !== reports.length) {
+    const failure = reports.find(result => result.status === "rejected");
+    const detail = failure ? failure.reason?.message || String(failure.reason) :
+      available.length !== compatible.length ? "Las versiones no comparten el mismo montaje." :
+      "No se encontró el informe del máster. Comprueba la carpeta de revisión.";
+    feedback("Ajustes recuperados. " + detail + " Para recargar usa Sesiones > Retomar.");
+    addLogLine(detail, "error");
+  } else if (reports.length) feedback();
+  setCurrentSession({...item, incomplete: compatible.length !== reports.length});
 }
 
 async function resumeSession(id) {
+  const controls = [byId("save-session"), byId("sessions-button")];
+  controls.forEach(button => button.disabled = true);
   try {
     const [entry] = await window.pywebview.api.list_sessions(id);
     if (!entry) throw new Error("No se encontró la sesión en este Mac.");
     await restoreWorkspace(await window.pywebview.api.read_session(id, entry.revision));
   } catch (error) { displayError(error); }
+  finally { controls.forEach(button => button.disabled = state.processRunning); }
 }
 
 function bindSessions() {
@@ -130,6 +142,7 @@ function bindSessions() {
   const filter = byId("session-search"), list = byId("session-list");
   const revisions = byId("session-revisions"), message = byId("session-message");
   const action = byId("session-action"), copy = byId("session-copy");
+  const save = byId("save-session");
   const api = () => window.pywebview.api;
   const when = date => new Date(date).toLocaleString("es", {dateStyle:"medium", timeStyle:"short"});
   let entries, history, draft, chosen, request = 0;
@@ -145,9 +158,11 @@ function bindSessions() {
     notes.placeholder = saved ? "Sin notas" : "Qué cambiaste y qué falta escuchar";
     byId("session-summary").textContent = data.summary;
     byId("session-history").hidden = !saved || history.length < 2;
-    action.textContent = saved ? "Retomar" : currentSession ? "Guardar cambios" : "Guardar sesión";
-    copy.hidden = !!saved || !currentSession;
-    message.textContent = saved ? "Al retomar se reemplaza el trabajo en pantalla. Guarda antes cualquier cambio." : "";
+    action.textContent = saved ? "Retomar" : currentSession?.incomplete ? "Guardar copia" :
+      currentSession ? "Guardar cambios" : "Guardar sesión";
+    copy.hidden = !!saved || !currentSession || currentSession.incomplete;
+    message.textContent = saved ? "Al retomar se reemplaza el trabajo en pantalla. Guarda antes cualquier cambio." :
+      currentSession?.incomplete ? "No se cargaron todas las revisiones. Guarda una copia o vuelve a retomar la sesión original." : "";
     for (const row of list.children) row.setAttribute("aria-current", String(row.dataset.key === (saved?.session || "")));
   }
 
@@ -198,24 +213,44 @@ function bindSessions() {
     } catch (error) { message.textContent = error.message || String(error); }
   }
 
+  async function persist(name, text, previous) {
+    const saved = await api().save_session(name.trim(), text, captureWorkspace(),
+      previous?.session || "", previous?.revision || 0);
+    setCurrentSession({...saved, notes: text.trim()});
+    feedback("Sesión guardada en este Mac: " + saved.title + " (v" + saved.revision + ").");
+  }
+
+  async function saveCurrent() {
+    if (busy || save.disabled || state.processRunning || modal.open) return;
+    if (!currentSession || currentSession.incomplete) return openLibrary();
+    busy = true;
+    save.disabled = true;
+    const label = save.querySelector("span");
+    label.textContent = "Guardando…";
+    try {
+      await persist(currentSession.title, currentSession.notes, currentSession);
+    } catch (error) { displayError(error); }
+    finally {
+      label.textContent = "Guardar";
+      save.disabled = state.processRunning;
+      busy = false;
+    }
+  }
+
   async function apply(asCopy) {
     if (busy || state.processRunning) return;
     busy = true;
     ++request;
     const controls = modal.querySelectorAll("button, input, textarea, select");
     controls.forEach(el => el.disabled = true);
-    message.textContent = chosen ? "Abriendo sesión…" : "Guardando…";
+    message.textContent = chosen ? "Abriendo sesión… Si macOS pide acceso al disco, revisa el aviso." : "Guardando…";
     try {
       if (chosen) {
         const item = await api().read_session(chosen.session, chosen.revision);
         item.revision = history[0].revision;
         await restoreWorkspace(item);
       } else {
-        const previous = asCopy ? null : currentSession;
-        const saved = await api().save_session(title.value, notes.value, captureWorkspace(),
-          previous?.session || "", previous?.revision || 0);
-        setCurrentSession({...saved, notes: notes.value.trim()});
-        feedback("Sesión guardada: " + saved.title);
+        await persist(title.value, notes.value, asCopy || currentSession?.incomplete ? null : currentSession);
       }
       modal.close();
     } catch (error) { message.textContent = error.message || String(error); }
@@ -230,6 +265,7 @@ function bindSessions() {
   filter.oninput = renderList;
   revisions.onchange = () => display(history[revisions.selectedIndex]);
   byId("sessions-button").onclick = openLibrary;
+  save.onclick = saveCurrent;
   byId("sessions-close").onclick = () => modal.close();
   modal.oncancel = event => { if (busy) event.preventDefault(); };
   modal.onclose = () => { ++request; };
@@ -238,7 +274,7 @@ function bindSessions() {
   document.addEventListener("keydown", event => {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
       event.preventDefault();
-      if (!modal.open) openLibrary();
+      if (!modal.open) save.click();
       else if (!chosen) byId("session-form").requestSubmit();
     }
   });

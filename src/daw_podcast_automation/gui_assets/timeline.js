@@ -19,6 +19,7 @@ function resetTimeline(first) {
   byId("edit-toggle").setAttribute("aria-expanded", "false");
   byId("cut-in").value = byId("cut-out").value = "";
   byId("cut-mode").value = "remove";
+  byId("protect-pauses").checked = true;
   claps = [];
   function mark(time) {
     if (Number.isFinite(time) && time >= 0 && time <= first.original &&
@@ -160,7 +161,11 @@ function readTime(id) {
 
 function selection() {
   const start = readTime("cut-in"), end = readTime("cut-out");
-  const keep = byId("cut-mode").value === "keep";
+  const mode = byId("cut-mode").value;
+  const keep = mode === "keep";
+  if (mode === "sync" && !byId("cut-out").value.trim()) {
+    return start > 0 && start < review.original ? {start, end: null} : null;
+  }
   if (!(start >= 0 && end <= review.original && end > start)) return null;
   const selected = toMaster(review, end) - toMaster(review, start);
   const duration = keep ? selected : review.duration - selected;
@@ -175,13 +180,24 @@ function paintSelection() {
   area.classList.toggle("selected", !!range);
   if (range) {
     area.style.setProperty("--in", 100 * viewFraction(range.start) + "%");
-    area.style.setProperty("--out", 100 * viewFraction(range.end) + "%");
+    area.style.setProperty("--out", 100 * viewFraction(range.end ?? review.original) + "%");
   }
-  const valid = range && range.duration >= 1 && range.duration < review.duration - .0001;
+  const mode = byId("cut-mode").value;
+  const music = mode === "music", sync = mode === "sync";
+  const valid = range && (music ? range.end - range.start >= 3 && range.end - range.start <= 900
+    : sync ? range.start > 0 && (range.end === null || range.end < review.original)
+    : range.duration >= 1 && range.duration < review.duration - .0001);
+  byId("protect-label").hidden = !sync || !review.cuts.some(c => c.reason === "silence");
+  byId("save-cut").textContent = music || sync ? "Exportar…" : "Crear versión";
+  byId("mark-in").textContent = sync ? "Palmada inicial" : "Inicio aquí";
+  byId("mark-out").textContent = sync ? "Palmada final" : "Fin aquí";
+  byId("cut-out").placeholder = sync ? "Opcional" : "00:00.00";
   byId("save-cut").disabled = state.processRunning || !valid;
   const hint = byId("cut-hint");
   hint.classList.remove("error");
-  if (valid) hint.textContent = "Máster " + review.letter + " para plataformas: " + stamp(range.duration) +
+  if (music) hint.textContent = "Marca de 3 segundos a 15 minutos del original. Incluye la mezcla, la referencia, las pistas disponibles a 48 kHz y un XML para importar en Logic.";
+  else if (sync) hint.textContent = "Confirma las palmadas en el original. Si no hay una al final, deja el segundo campo vacío. Se mantienen los cortes interiores manuales y técnicos.";
+  else if (valid) hint.textContent = "Máster " + review.letter + " para plataformas: " + stamp(range.duration) +
     ". Se guarda aparte y se vuelven a medir los LUFS.";
   else if (range) hint.textContent = "La selección debe cambiar el audio y dejar al menos un segundo.";
   else hint.textContent = "Arrastra en la onda o marca dos tiempos del original (mm:ss.ss). El video y el máster anterior no cambian.";
@@ -212,11 +228,27 @@ async function commitSelection() {
   const range = selection();
   if (review.reference || !range || state.processRunning || byId("save-cut").disabled) return;
   const base = review;
+  const mode = byId("cut-mode").value;
+  const exporting = mode === "music" || mode === "sync";
   const priorView = {...viewport};
   setProcessRunning(true);
-  beginTransport("Guardando recorte y midiendo LUFS", false);
+  beginTransport(exporting ? "Preparando exportación local" : "Guardando recorte y midiendo LUFS", false);
   try {
     await pausePlayback();
+    if (exporting) {
+      const api = window.pywebview.api;
+      const dest = await api.pick_output_folder();
+      if (!dest) return endTransport("Exportación cancelada");
+      beginTransport(mode === "sync" ? "Verificando palmadas, LUFS y picos" : "Alineando pistas y midiendo la mezcla", false);
+      const result = await api.export_selection(base.report, referenceLane()?.report || "", dest,
+        mode, range.start, range.end, byId("protect-pauses").checked);
+      const hint = byId("cut-hint");
+      hint.classList.remove("error");
+      hint.textContent = result.summary + " Carpeta: " + result.folder;
+      addLogLine(hint.textContent, "result");
+      endTransport("Exportación guardada. " + result.summary);
+      return;
+    }
     const folder = await window.pywebview.api.cut_review(base.report, range.start, range.end, range.keep);
     addLogLine("Recorte guardado: " + folder, "result");
     const edited = await readReview(folder);
@@ -297,6 +329,15 @@ function bindTimeline() {
     };
     byId("cut-" + side).oninput = paintSelection;
   }
-  byId("cut-mode").onchange = paintSelection;
+  byId("cut-mode").onchange = () => {
+    const sync = byId("cut-mode").value === "sync";
+    if (sync || byId("cut-out").placeholder === "Opcional") {
+      const first = claps.filter(t => t < review.original / 2);
+      const last = claps.filter(t => t > review.original / 2);
+      byId("cut-in").value = sync && first.length === 1 ? stamp(first[0]) : "";
+      byId("cut-out").value = sync && last.length === 1 ? stamp(last[0]) : "";
+    }
+    paintSelection();
+  };
   byId("save-cut").onclick = commitSelection;
 }

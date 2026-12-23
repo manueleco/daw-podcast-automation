@@ -48,6 +48,9 @@
   color-scheme: dark;
 }
 .edit-tools input { font: 13px var(--font-mono); width: 117px; }
+#protect-label { color: #e4ecf7; font-size: 13px; }
+#protect-pauses { min-height: 0; height: 15px; width: 15px; vertical-align: middle; accent-color: #98cdff; }
+#cut-hint { overflow-wrap: anywhere; }
 .edit-tools input::placeholder { color: #a4afbf; }
 #cut-hint { color: #c3ccda; font-size: 13px; margin: 10px 0 0; }
 #cut-hint.error { color: #ffb09c; }

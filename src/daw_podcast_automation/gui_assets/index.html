@@ -26,6 +26,10 @@
           <button class="tab" type="button" role="tab" data-tab="activity" aria-selected="false">Actividad</button>
         </div>
         <nav class="app-options" aria-label="Opciones generales">
+          <button type="button" id="save-session" aria-keyshortcuts="Meta+S Control+S" title="Guardar sesión (⌘S)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M8 3v6h8V3 M7 21v-8h10v8"/></svg>
+            <span>Guardar</span>
+          </button>
           <button type="button" id="sessions-button" aria-haspopup="dialog" aria-controls="sessions">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7l2 3h9v12H3Z M7 13v2m3-4v6m3-5v4m3-3v2"/></svg>
             Sesiones
@@ -255,7 +259,7 @@
                   <div class="timeline-tools">
                     <button id="edit-toggle" type="button" aria-expanded="false" aria-controls="edit-panel">
                       <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8 8l13 13M8 16L21 3"/></svg>
-                      Recortar
+                      Recortar y exportar
                     </button>
                     <div id="clap-list" aria-label="Palmadas en el montaje original"></div>
                     <div class="zoom-tools" role="group" aria-label="Escala de tiempo">
@@ -267,13 +271,16 @@
                   </div>
                   <div id="edit-panel" hidden>
                     <div class="edit-tools">
+                      <select id="cut-mode" aria-label="Edición o exportación">
+                        <option value="remove">Quitar selección</option><option value="keep">Conservar selección</option>
+                        <option value="music">Música y pistas</option>
+                        <option value="sync">Con cortes y palmadas</option>
+                      </select>
                       <div><button id="mark-in" type="button" title="Usar el cabezal como inicio">Inicio aquí</button>
                         <input id="cut-in" type="text" aria-label="Inicio en el original" placeholder="00:00.00"></div>
                       <div><button id="mark-out" type="button" title="Usar el cabezal como fin">Fin aquí</button>
                         <input id="cut-out" type="text" aria-label="Fin en el original" placeholder="00:00.00"></div>
-                      <select id="cut-mode" aria-label="Operación de recorte">
-                        <option value="remove">Quitar selección</option><option value="keep">Conservar selección</option>
-                      </select>
+                      <label id="protect-label" hidden><input type="checkbox" id="protect-pauses" checked> Restaurar pausas automáticas</label>
                       <button id="save-cut" type="button">Crear versión</button>
                     </div>
                     <p id="cut-hint" role="status"></p>
@@ -334,6 +341,16 @@
                     <p class="helper-copy" role="status" id="review-warning"></p>
                   </section>
                 </div>
+                <details id="source-review">
+                  <summary id="source-title">Picos en las tomas</summary>
+                  <div class="tools">
+                    <button class="soft-button" id="check-sources">Contrastar con Logic…</button>
+                    <select id="source-events" aria-label="Ir dos segundos antes de un pico de origen" hidden></select>
+                    <select id="source-missing" aria-label="Picos sin coincidencia, en tiempo de la toma original" hidden></select>
+                  </div>
+                  <p class="helper-copy" id="source-result" role="status"></p>
+                  <p class="helper-copy" id="source-detail" role="status"></p>
+                </details>
                 <details id="excerpt">
                   <summary>Comparar 15 s a volumen similar</summary>
                   <div class="tools">
@@ -383,6 +400,7 @@
                   <select id="mode-select">
                     <option value="prepare-mix">Preparar copia</option>
                     <option value="run">Preparar y hacer bounce (experimental)</option>
+                    <option value="midi">Añadir MIDI a una canción</option>
                   </select>
                 </label>
 
@@ -393,12 +411,28 @@
                 <label class="check-row wide"><input id="logic-delivery" type="checkbox" checked />
                   <span>Guardar bounce y máster en bounce-auto del proyecto original al hacer bounce.</span>
                 </label>
+                <section id="midi-options" class="wide form-grid" hidden>
+                  <div class="field wide">
+                    <label for="midi-song">Canción de destino (.logicx de audio)</label>
+                    <div class="picker-row">
+                      <input id="midi-song" placeholder="Proyecto del fragmento, sin MIDI" />
+                      <button class="soft-button" id="pick-midi-song" type="button">Elegir canción</button>
+                    </div>
+                  </div>
+                  <div class="wide midi-times">
+                    <label class="field"><span>Inicio (s)</span><input id="midi-start" type="number" step="any" min="0"></label>
+                    <label class="field"><span>Fin (s)</span><input id="midi-end" type="number" step="any" min="0"></label>
+                    <label class="field"><span>Desfase MIDI (s)</span><input id="midi-offset" type="number" step="any" value="0"></label>
+                  </div>
+                  <p class="wide helper-copy" id="midi-range">Usa los tiempos de la sesión larga. El desfase se suma a ambos límites.</p>
+                  <p class="wide helper-copy">Cierra los proyectos de Logic antes de empezar. Usa Logic en inglés, con Accesibilidad activa. No uses el teclado ni el ratón hasta terminar.</p>
+                </section>
               </div>
 
               <div class="action-row">
                 <button class="primary-button dark" id="run-session" type="button">Ejecutar en Logic</button>
               </div>
-              <p class="helper-copy">Siempre se crea una copia con el nombre original + improved. El proyecto original queda intacto.</p>
+              <p class="helper-copy" id="logic-help" role="status">Siempre se crea una copia con el nombre original + improved. El proyecto original queda intacto.</p>
             </section>
           </section>
 

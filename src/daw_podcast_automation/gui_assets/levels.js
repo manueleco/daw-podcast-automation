@@ -28,6 +28,14 @@ function loudness(item, pos, key) {
   return item.levels[key][index] ?? null;
 }
 
+function comparableLevel(item, pos) {
+  const level = loudness(item, pos, "master");
+  if (level == null || level <= -70) return null;
+  // La ventana EBU de tres segundos no debe mezclar ambos lados de un empalme.
+  const end = Math.floor(toMaster(item, pos) / item.levels.step) * item.levels.step;
+  return item.cuts.some(c => end - 3 < c.at && c.at <= end) ? null : level;
+}
+
 function rideAt(pos) {
   if (!review.levels || inCut(review, pos)) return null;
   const points = review.levels.lanes[byId("gain-track").selectedIndex]?.points;
@@ -105,29 +113,30 @@ function refreshLevels() {
   const qc = byId("pcm-status");
   const issue = pcm && (pcm.full_scale_samples || review.peak > review.ceiling);
   qc.classList.toggle("risk", !!issue);
-  qc.textContent = pcm ? review.letter + (issue ? " / Revisar nivel" : " / Sin clipping digital detectado") +
+  qc.textContent = pcm ? "Máster " + review.letter + (issue ? " / Revisar nivel" : " / Dentro del límite") +
     " / " + pcm.full_scale_samples + " muestras a escala máxima / " + review.peak + " dBTP" :
     (review.meterError ? "No se pudo comprobar el clipping" : "Comprobando clipping…");
   const status = byId("meter-status");
   status.textContent = items.some(item => item.pending && !item.levels) ? "Midiendo LUFS…" :
     items.some(item => item.meterError) ? "Medición incompleta. Ver Actividad" : "";
   status.hidden = !status.textContent;
-  const plotted = review.reference ? [review] : main;
+  const pair = items.length === 2 ? items : main;
+  const plotted = review.reference && items.length === 3 ? [review] : pair;
   meterSeries = plotted.map(item => ({
     color: item.color, title: "Máster " + item.letter, read: t => loudness(item, t, "master")
   }));
   const toggle = byId("difference");
-  toggle.hidden = main.length !== 2;
+  toggle.hidden = pair.length !== 2;
   const diff = !toggle.hidden && toggle.getAttribute("aria-pressed") === "true";
   toggle.onclick = () => {
     toggle.setAttribute("aria-pressed", String(!diff));
     refreshLevels();
   };
   if (diff) {
-    meterSeries.push({delta: true, color: "#ffda85", title: main[1].letter + " − " + main[0].letter + " (LU)",
+    meterSeries.push({delta: true, color: "#ffda85", title: pair[1].letter + " − " + pair[0].letter + " (LU)",
       read: t => {
-        const a = loudness(main[0], t, "master"), b = loudness(main[1], t, "master");
-        return a == null || b == null || Math.min(a, b) <= -70 ? null : b - a;
+        const a = comparableLevel(pair[0], t), b = comparableLevel(pair[1], t);
+        return a == null || b == null ? null : b - a;
       }});
   } else {
     meterSeries.push({color: "#bdc7d7", title: "Sin procesar " + review.letter,
